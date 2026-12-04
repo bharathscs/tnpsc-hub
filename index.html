@@ -795,6 +795,8 @@ let librarySearch = '';
 let libraryLimit = 40;
 let authMode = 'signup';
 let authStep = 1;
+let profileStep = 1;
+let onboardingDraft = {};
 let pendingSignup = {name:'',email:''};
 let pendingLoginEmail = '';
 let authBusy = false;
@@ -946,6 +948,18 @@ function applyServerSession(payload){
     recentTopics: Array.isArray(p.recentTopics) ? p.recentTopics.filter(r => SUBJECT_NAMES.has(r.subject)) : fresh.recentTopics
   };
   saveState(false);
+}
+
+function reportIssueHref(item, contextTopic = ''){
+  const subjName = item?.subject || subject || 'TNPSC';
+  const topicName = contextTopic || topic || item?.playlist || item?.source || 'General';
+  const qId = item?.id || 'unknown';
+  const preview = String(item?.q || '').slice(0, 140);
+  const mailSubj = encodeURIComponent(`Wrong Question Report: ${subjName} - ${topicName} (${qId})`);
+  const mailBody = encodeURIComponent(
+    `Subject: ${subjName}\nTopic: ${topicName}\nQuestion ID: ${qId}\nQuestion: ${preview}\n\nWhat needs correction:\n`
+  );
+  return `mailto:${SUPPORT_EMAIL}?subject=${mailSubj}&body=${mailBody}`;
 }
 
 function esc(str){
@@ -1107,6 +1121,8 @@ async function showAuth(mode, initialError = ''){
   clearQuizTimer();
   authMode = mode;
   authStep = 1;
+  profileStep = 1;
+  onboardingDraft = {};
   authBusy = false;
   authErrorMsg = initialError;
   document.getElementById('landing').classList.add('hidden');
@@ -1243,24 +1259,41 @@ function renderAuthForm(){
     actionEl.textContent = authBusy ? 'Verifying...' : 'Verify OTP & Continue →';
     switchEl.innerHTML = `<a href="#signup" data-act="change-email">← Change email</a>`;
   }else if(authMode === 'signup' && authStep === 3){
-    stepEl.textContent = 'PROFILE SETUP · STEP 3 OF 3';
-    titleEl.textContent = 'Set up your profile';
-    descEl.textContent = 'A few choices help shape your study plan.';
-    googleWrap.innerHTML = '';
     const u = state.user;
     let storedPref = '';
     try{ storedPref = sessionStorage.getItem('tnpschub_pref_exam') || ''; }catch(_){}
-    const selectedExam = preferredExam || storedPref || u.exam;
-    fieldsEl.innerHTML = `
-      <div class="field"><label for="exam">Target exam</label><select id="exam">${optionsHtml(['Group 1','Group 2','Group 2A','Group 4','VAO'], selectedExam)}</select></div>
-      <div class="field"><label for="qual">Qualification</label><select id="qual">${optionsHtml(['12th standard','Diploma','Undergraduate','Graduate','Postgraduate'], u.qualification)}</select></div>
-      <div class="field"><label for="status">Current status</label><select id="status">${optionsHtml(['Student','Working','Full-time aspirant'], u.status)}</select></div>
-      <div class="field"><label for="shift">Work timing</label><select id="shift">${optionsHtml(['Morning','Evening','Night shift','Not applicable'], u.shift)}</select></div>
-      <div class="field"><label for="dailyTime">Daily available time</label><select id="dailyTime">${optionsHtml(['30 minutes','1 hour','2 hours'], u.dailyTime)}</select></div>
-      <div class="field"><label for="lang">Language preference</label><select id="lang">${optionsHtml(['Tamil','English','Tanglish'], u.language)}</select></div>
-    `;
-    actionEl.textContent = authBusy ? 'Saving...' : 'Build my study plan →';
-    switchEl.innerHTML = '';
+    const selectedExam = onboardingDraft.exam || preferredExam || storedPref || u.exam;
+    const selectedQual = onboardingDraft.qualification || u.qualification;
+    const selectedStatus = onboardingDraft.status || u.status;
+    const selectedShift = onboardingDraft.shift || u.shift;
+    const selectedTime = onboardingDraft.dailyTime || u.dailyTime;
+    const selectedLang = onboardingDraft.language || u.language;
+    googleWrap.innerHTML = '';
+    if(profileStep === 1){
+      stepEl.textContent = 'PROFILE SETUP · STEP 1 OF 2';
+      titleEl.textContent = 'Goal & background';
+      descEl.textContent = 'First, tell us which exam you are targeting.';
+      fieldsEl.innerHTML = `
+        <div class="progress" style="margin-bottom:14px"><span style="width:50%"></span></div>
+        <div class="field"><label for="exam">Target exam</label><select id="exam">${optionsHtml(['Group 1','Group 2','Group 2A','Group 4','VAO'], selectedExam)}</select></div>
+        <div class="field"><label for="qual">Qualification</label><select id="qual">${optionsHtml(['12th standard','Diploma','Undergraduate','Graduate','Postgraduate'], selectedQual)}</select></div>
+        <div class="field"><label for="status">Current status</label><select id="status">${optionsHtml(['Student','Working','Full-time aspirant'], selectedStatus)}</select></div>
+      `;
+      actionEl.textContent = 'Continue to schedule →';
+      switchEl.innerHTML = '';
+    }else{
+      stepEl.textContent = 'PROFILE SETUP · STEP 2 OF 2';
+      titleEl.textContent = 'Routine & language';
+      descEl.textContent = `Customise your daily ${selectedExam} study plan around your day.`;
+      fieldsEl.innerHTML = `
+        <div class="progress" style="margin-bottom:14px"><span style="width:100%"></span></div>
+        <div class="field"><label for="shift">Work timing</label><select id="shift">${optionsHtml(['Morning','Evening','Night shift','Not applicable'], selectedShift)}</select></div>
+        <div class="field"><label for="dailyTime">Daily available time</label><select id="dailyTime">${optionsHtml(['30 minutes','1 hour','2 hours'], selectedTime)}</select></div>
+        <div class="field"><label for="lang">Language preference</label><select id="lang">${optionsHtml(['Tamil','English','Tanglish'], selectedLang)}</select></div>
+      `;
+      actionEl.textContent = authBusy ? 'Saving...' : 'Build my study plan →';
+      switchEl.innerHTML = `<a href="#onboarding-back" data-act="profile-prev">← Back to goal &amp; background</a>`;
+    }
   }else{
     stepEl.textContent = 'ACCOUNT';
     titleEl.textContent = 'Welcome back';
@@ -1356,6 +1389,8 @@ async function authContinue(){
       pendingSignup.password = '';
       applyServerSession(data);
       authStep = 3;
+      profileStep = 1;
+      onboardingDraft = {};
       toast('Email verified!');
     }catch(err){
       setAuthError(err.message);
@@ -1368,11 +1403,22 @@ async function authContinue(){
   }
 
   if(authMode === 'signup' && authStep === 3){
+    if(profileStep === 1){
+      onboardingDraft = {
+        ...onboardingDraft,
+        exam: document.getElementById('exam').value,
+        qualification: document.getElementById('qual').value,
+        status: document.getElementById('status').value
+      };
+      profileStep = 2;
+      renderAuthForm();
+      return;
+    }
     const payload = {
       name: state.user.name,
-      exam: document.getElementById('exam').value,
-      qualification: document.getElementById('qual').value,
-      status: document.getElementById('status').value,
+      exam: onboardingDraft.exam || state.user.exam,
+      qualification: onboardingDraft.qualification || state.user.qualification,
+      status: onboardingDraft.status || state.user.status,
       shift: document.getElementById('shift').value,
       dailyTime: document.getElementById('dailyTime').value,
       language: document.getElementById('lang').value
@@ -1386,6 +1432,8 @@ async function authContinue(){
       });
       applyServerSession({ user: data.user, progress: state });
       preferredExam = '';
+      onboardingDraft = {};
+      profileStep = 1;
       try{ sessionStorage.removeItem('tnpschub_pref_exam'); }catch(_){}
       enterApp('Your student space is ready');
     }catch(err){
@@ -1977,6 +2025,7 @@ function quiz(){
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn" type="button" data-act="go" data-page="${s.isMock ? 'mock' : 'mode'}">← Exit</button>
             <button class="btn" id="bookmarkBtn" type="button" data-act="toggle-bookmark">${svgIcon(bookmarked ? 'bookmark-filled' : 'bookmark', 15)} ${bookmarked ? 'Bookmarked' : 'Bookmark'}</button>
+            <a class="btn" href="${reportIssueHref(q, s.topic)}" target="_blank" rel="noopener">Report wrong question</a>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             ${(!s.showExplain && hasOpts && s.qIndex > 0) ? `<button class="btn" type="button" data-act="prev-q">← Previous</button>` : ''}
@@ -2111,7 +2160,10 @@ function result(){
             </div>
             <div style="font-weight:650;margin:6px 0">${esc(q.q)}</div>
             <div class="muted" style="font-size:13px">Your mark: <b>${esc(userText)}</b> · Answer: <b style="color:var(--green)">${esc(rightText)}</b></div>
-            ${q.source ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(q.source)}</div>` : ''}
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px">
+              <span class="muted" style="font-size:12px">${q.source ? esc(q.source) : ''}</span>
+              <a class="btn small" href="${reportIssueHref(q, s.topic)}" target="_blank" rel="noopener">Report wrong question</a>
+            </div>
           </div>
         `;
       }).join('')}
@@ -2227,7 +2279,10 @@ function renderQaList(){
         <div style="font-weight:700;margin-bottom:6px">${esc(item.q)}</div>
         ${item.o.length === 4 ? `<div class="muted" style="font-size:13px;margin-bottom:6px">${item.o.map((opt, idx) => `${String.fromCharCode(65+idx)}) ${esc(opt)}`).join(' &nbsp;·&nbsp; ')}</div>` : ''}
         <div style="font-size:13px;color:var(--green)"><b>Answer:</b> ${esc(item.answer)}</div>
-        ${item.source ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(item.source)}</div>` : ''}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px">
+          <span class="muted" style="font-size:12px">${item.source ? esc(item.source) : ''}</span>
+          <a class="btn small" href="${reportIssueHref(item, notesSubject)}" target="_blank" rel="noopener">Report wrong question</a>
+        </div>
       </div>
     `).join('')}
     ${filtered.length > shown.length ? `<button class="btn" type="button" data-act="show-more-qa">Show more (${filtered.length - shown.length} remaining)</button>` : ''}
@@ -2294,7 +2349,10 @@ function materials(){
             </div>
             <div style="font-weight:700;margin-bottom:6px">${esc(b.q)}</div>
             <div style="font-size:13px;color:var(--green)"><b>Answer:</b> ${esc((b.o && b.o.length===4) ? b.o[b.a] : (b.answer || ''))}</div>
-            ${b.source ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(b.source)}</div>` : ''}
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px">
+              <span class="muted" style="font-size:12px">${b.source ? esc(b.source) : ''}</span>
+              <a class="btn small" href="${reportIssueHref(b, b.subject)}" target="_blank" rel="noopener">Report wrong question</a>
+            </div>
           </div>
         `).join('')
       }
@@ -2577,6 +2635,8 @@ async function initApp(){
     if(authResult === 'google_signup'){
       authMode = 'signup';
       authStep = 3;
+      profileStep = 1;
+      onboardingDraft = {};
       authErrorMsg = '';
       document.getElementById('landing').classList.add('hidden');
       document.getElementById('app').classList.add('hidden');
@@ -2616,7 +2676,20 @@ function bindGlobalEvents(){
       case 'legal-back': if(state.loggedIn) enterApp(); else showLanding(); break;
       case 'google-auth': startGoogleAuth(); break;
       case 'resend-otp': resendOtp(); break;
-      case 'change-email': e.preventDefault(); authStep = 1; setAuthError(''); renderAuthForm(); break;
+      case 'change-email': e.preventDefault(); authStep = 1; profileStep = 1; setAuthError(''); renderAuthForm(); break;
+      case 'profile-prev': {
+        e.preventDefault();
+        onboardingDraft = {
+          ...onboardingDraft,
+          shift: document.getElementById('shift')?.value || onboardingDraft.shift,
+          dailyTime: document.getElementById('dailyTime')?.value || onboardingDraft.dailyTime,
+          language: document.getElementById('lang')?.value || onboardingDraft.language
+        };
+        profileStep = 1;
+        setAuthError('');
+        renderAuthForm();
+        break;
+      }
       case 'open-recent': openRecent(Number(el.dataset.idx)); break;
       case 'toggle-plan': togglePlanItem(Number(el.dataset.idx)); break;
       case 'open-material-tab': openMaterialTab(el.dataset.tab || 'overview'); break;
