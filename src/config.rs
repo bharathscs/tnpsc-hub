@@ -70,7 +70,15 @@ impl Config {
             .ok()
             .map(|s| s.trim().trim_end_matches('/').to_string())
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| format!("http://localhost:{port}"));
+            .unwrap_or_else(|| {
+                if let Ok(app) = env::var("FLY_APP_NAME") {
+                    let trimmed = app.trim();
+                    if !trimmed.is_empty() {
+                        return format!("https://{trimmed}.fly.dev");
+                    }
+                }
+                format!("http://localhost:{port}")
+            });
 
         let database_url = env::var("DATABASE_URL")
             .ok()

@@ -35,10 +35,24 @@ type HmacSha256 = Hmac<Sha256>;
 
 const SESSION_COOKIE_NAME: &str = "tnpschub_session";
 const CSRF_COOKIE_NAME: &str = "tnpschub_csrf";
+const OAUTH_COOKIE_NAME: &str = "tnpschub_oauth";
 const SESSION_TTL_SECS: i64 = 30 * 24 * 60 * 60;
 const OTP_TTL_SECS: i64 = 10 * 60;
 const OTP_RESEND_COOLDOWN_SECS: i64 = 45;
 const OTP_MAX_ATTEMPTS: i64 = 5;
+
+const ALLOWED_EXAMS: &[&str] = &["Group 1", "Group 2", "Group 2A", "Group 4", "VAO"];
+const ALLOWED_QUALS: &[&str] = &[
+    "12th standard",
+    "Diploma",
+    "Undergraduate",
+    "Graduate",
+    "Postgraduate",
+];
+const ALLOWED_STATUSES: &[&str] = &["Student", "Working", "Full-time aspirant"];
+const ALLOWED_SHIFTS: &[&str] = &["Morning", "Evening", "Night shift", "Not applicable"];
+const ALLOWED_DAILY_TIMES: &[&str] = &["30 minutes", "1 hour", "2 hours"];
+const ALLOWED_LANGUAGES: &[&str] = &["Tamil", "English", "Tanglish"];
 
 pub struct RateLimiter {
     buckets: Mutex<HashMap<String, Vec<i64>>>,
@@ -354,10 +368,76 @@ fn extract_session_claims(headers: &HeaderMap, secret: &[u8]) -> Option<SessionC
     verify_session(secret, token)
 }
 
-fn random_hex_token(bytes_len: usize) -> String {
+pub fn random_hex_token(bytes_len: usize) -> String {
     let mut bytes = vec![0u8; bytes_len];
     RandOsRng.fill_bytes(&mut bytes);
     hex::encode(bytes)
+}
+
+fn validate_clean_name(raw: &str, empty_msg: &str) -> Result<String, ApiError> {
+    let trimmed = raw.trim().to_string();
+    if trimmed.is_empty() || trimmed.chars().count() > 80 || trimmed.chars().any(|c| c.is_control())
+    {
+        return Err(ApiError::bad_request(empty_msg));
+    }
+    Ok(trimmed)
+}
+
+fn require_allowed<'a>(
+    raw: &str,
+    allowed: &[&'a str],
+    field_name: &str,
+) -> Result<&'a str, ApiError> {
+    let trimmed = raw.trim();
+    allowed
+        .iter()
+        .copied()
+        .find(|&opt| opt == trimmed)
+        .ok_or_else(|| ApiError::bad_request(format!("Invalid value for {field_name}")))
+}
+
+fn oauth_state_digest(secret: &[u8], oauth_state: &str) -> Result<String, ApiError> {
+    let mut mac = HmacSha256::new_from_slice(secret)
+        .map_err(|e| ApiError::internal(format!("HMAC error: {e}")))?;
+    mac.update(b"oauth:");
+    mac.update(oauth_state.as_bytes());
+    Ok(hex::encode(mac.finalize().into_bytes()))
+}
+
+fn build_oauth_cookie(digest: &str, is_https: bool, max_age: i64) -> Result<HeaderValue, ApiError> {
+    let secure = if is_https { "; Secure" } else { "" };
+    let val = format!(
+        "{OAUTH_COOKIE_NAME}={digest}; HttpOnly; SameSite=Lax; Path=/api/auth/google/callback; Max-Age={max_age}{secure}"
+    );
+    HeaderValue::from_str(&val).map_err(|e| ApiError::internal(format!("Cookie error: {e}")))
+}
+
+fn clear_oauth_cookie(is_https: bool) -> HeaderValue {
+    let secure = if is_https { "; Secure" } else { "" };
+    let val = format!(
+        "{OAUTH_COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/api/auth/google/callback; Max-Age=0{secure}"
+    );
+    HeaderValue::from_str(&val).expect("static cookie header must be valid")
+}
+
+fn build_google_redirect_uri(config: &Config) -> Result<String, &'static str> {
+    let parsed = Url::parse(&config.app_base_url).map_err(|_| "Invalid base URL configuration.")?;
+    let host = parsed
+        .host_str()
+        .ok_or("Missing host in base URL.")?
+        .to_ascii_lowercase();
+    let is_local = host == "localhost" || host == "127.0.0.1";
+    if !is_local && parsed.scheme() != "https" {
+        return Err("Production OAuth redirect URI must use HTTPS.");
+    }
+    if let Ok(fly_app) = std::env::var("FLY_APP_NAME") {
+        let app = fly_app.trim();
+        if !app.is_empty() && (is_local || parsed.scheme() != "https") {
+            return Err("Production Fly deployment requires HTTPS base URL.");
+        }
+    }
+    let base = config.app_base_url.trim_end_matches('/');
+    Ok(format!("{base}/api/auth/google/callback"))
 }
 
 fn client_ip(headers: &HeaderMap) -> String {
@@ -534,10 +614,10 @@ pub async fn register_request_otp(
         ));
     }
 
-    let name = input.name.trim().to_string();
-    if name.is_empty() || name.len() > 80 {
-        return Err(ApiError::bad_request("Please enter your full name (1–80 characters)"));
-    }
+    let name = validate_clean_name(
+        &input.name,
+        "Please enter your full name (1–80 characters)",
+    )?;
     let email = normalize_email(&input.email)?;
     if input.password.len() < 8 || input.password.len() > 128 {
         return Err(ApiError::bad_request("Password must be between 8 and 128 characters"));
@@ -854,11 +934,7 @@ pub async fn google_start(State(state): State<Arc<AppState>>) -> Response {
         return redirect_with_auth_error("Google Sign-In is temporarily unavailable.");
     }
 
-    let oauth_state = {
-        let mut bytes = [0u8; 24];
-        rand::thread_rng().fill_bytes(&mut bytes);
-        hex::encode(bytes)
-    };
+    let oauth_state = random_hex_token(24);
     let now = now_unix();
     let _ = sqlx::query("DELETE FROM oauth_states WHERE expires_at <= ?")
         .bind(now)
@@ -875,7 +951,20 @@ pub async fn google_start(State(state): State<Arc<AppState>>) -> Response {
         return redirect_with_auth_error("Could not start Google Sign-In. Please try again.");
     }
 
-    let redirect_uri = format!("{}/api/auth/google/callback", state.config.app_base_url);
+    let redirect_uri = match build_google_redirect_uri(&state.config) {
+        Ok(u) => u,
+        Err(reason) => {
+            tracing::error!("Blocked unsafe Google OAuth redirect URI: {reason}");
+            return redirect_with_auth_error("Google Sign-In is temporarily unavailable.");
+        }
+    };
+    let Ok(state_digest) = oauth_state_digest(&state.config.session_secret, &oauth_state) else {
+        return redirect_with_auth_error("Could not start Google Sign-In. Please try again.");
+    };
+    let Ok(oauth_cookie) = build_oauth_cookie(&state_digest, state.config.is_https(), 600) else {
+        return redirect_with_auth_error("Could not start Google Sign-In. Please try again.");
+    };
+
     let url = Url::parse_with_params(
         "https://accounts.google.com/o/oauth2/v2/auth",
         &[
@@ -889,7 +978,11 @@ pub async fn google_start(State(state): State<Arc<AppState>>) -> Response {
     );
 
     match url {
-        Ok(u) => Redirect::to(u.as_str()).into_response(),
+        Ok(u) => {
+            let mut headers = HeaderMap::new();
+            headers.insert(SET_COOKIE, oauth_cookie);
+            (headers, Redirect::to(u.as_str())).into_response()
+        }
         Err(_) => redirect_with_auth_error("Invalid Google OAuth URL configuration."),
     }
 }
@@ -916,14 +1009,23 @@ struct GoogleUserInfo {
 
 pub async fn google_callback(
     State(state): State<Arc<AppState>>,
+    req_headers: HeaderMap,
     Query(query): Query<GoogleCallbackQuery>,
 ) -> Response {
+    let clear_oauth = clear_oauth_cookie(state.config.is_https());
+    let fail = |msg: &str| {
+        let mut h = HeaderMap::new();
+        h.insert(SET_COOKIE, clear_oauth.clone());
+        let encoded: String = form_urlencoded::byte_serialize(msg.as_bytes()).collect();
+        (h, Redirect::to(&format!("/?auth_error={encoded}"))).into_response()
+    };
+
     if let Some(err) = query.error {
-        return redirect_with_auth_error(&format!("Google sign-in cancelled: {err}"));
+        return fail(&format!("Google sign-in cancelled: {err}"));
     }
 
     let (Some(code), Some(oauth_state)) = (query.code, query.state) else {
-        return redirect_with_auth_error("Missing Google authorization code or state.");
+        return fail("Missing Google authorization code or state.");
     };
 
     let (Some(client_id), Some(client_secret)) = (
@@ -931,8 +1033,18 @@ pub async fn google_callback(
         state.config.google_client_secret.as_deref(),
     ) else {
         tracing::warn!("Google OAuth callback attempted while credentials are unset");
-        return redirect_with_auth_error("Google Sign-In is temporarily unavailable.");
+        return fail("Google Sign-In is temporarily unavailable.");
     };
+
+    let Some(cookie_digest) = get_cookie_value(&req_headers, OAUTH_COOKIE_NAME) else {
+        return fail("Google sign-in session check failed. Please try again.");
+    };
+    let Ok(expected_digest) = oauth_state_digest(&state.config.session_secret, &oauth_state) else {
+        return fail("Server error verifying Google login state.");
+    };
+    if !const_time_eq(cookie_digest.as_bytes(), expected_digest.as_bytes()) {
+        return fail("Google sign-in state mismatch. Please try again.");
+    }
 
     let now = now_unix();
     let stored_exp: Option<i64> =
@@ -944,7 +1056,7 @@ pub async fn google_callback(
             Ok(v) => v,
             Err(e) => {
                 tracing::error!("OAuth state lookup failed: {e}");
-                return redirect_with_auth_error("Server error verifying Google login state.");
+                return fail("Server error verifying Google login state.");
             }
         };
 
@@ -954,10 +1066,16 @@ pub async fn google_callback(
         .await;
 
     if stored_exp.map(|exp| exp <= now).unwrap_or(true) {
-        return redirect_with_auth_error("Google sign-in state expired. Please try again.");
+        return fail("Google sign-in state expired. Please try again.");
     }
 
-    let redirect_uri = format!("{}/api/auth/google/callback", state.config.app_base_url);
+    let redirect_uri = match build_google_redirect_uri(&state.config) {
+        Ok(u) => u,
+        Err(reason) => {
+            tracing::error!("Blocked unsafe Google OAuth redirect URI: {reason}");
+            return fail("Google Sign-In is temporarily unavailable.");
+        }
+    };
     let token_res = state
         .http
         .post(&state.config.google_token_url)
@@ -1081,9 +1199,10 @@ pub async fn google_callback(
         }
     };
 
-    let Ok(headers) = create_session_headers(&state, &user_id).await else {
+    let Ok(mut headers) = create_session_headers(&state, &user_id).await else {
         return redirect_with_auth_error("Could not issue session cookie.");
     };
+    headers.append(SET_COOKIE, clear_oauth);
     let target = if is_new {
         "/?auth=google_signup"
     } else {
@@ -1137,10 +1256,11 @@ pub async fn update_profile(
 ) -> Result<Json<Value>, ApiError> {
     let user_id = require_user_id(&headers, &state).await?;
     verify_csrf_double_submit(&headers, &state.config)?;
-    let name = input.name.trim().to_string();
-    if name.is_empty() || name.len() > 80 {
-        return Err(ApiError::bad_request("Full name cannot be empty"));
-    }
+    let name = validate_clean_name(&input.name, "Please enter a valid full name (1–80 characters)")?;
+    let exam = require_allowed(&input.exam, ALLOWED_EXAMS, "exam")?;
+    let shift = require_allowed(&input.shift, ALLOWED_SHIFTS, "shift")?;
+    let daily_time = require_allowed(&input.daily_time, ALLOWED_DAILY_TIMES, "dailyTime")?;
+    let language = require_allowed(&input.language, ALLOWED_LANGUAGES, "language")?;
 
     let now = now_unix();
     let existing = sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE id = ?")
@@ -1150,25 +1270,25 @@ pub async fn update_profile(
         .map_err(|e| ApiError::internal(format!("DB error: {e}")))?
         .ok_or_else(|| ApiError::unauthorized("Account not found"))?;
 
-    let qualification = input
-        .qualification
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or(existing.qualification);
-    let status = input
-        .status
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or(existing.status);
+    let qualification = match input.qualification.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(q) => require_allowed(q, ALLOWED_QUALS, "qualification")?,
+        None => existing.qualification.as_str(),
+    };
+    let status = match input.status.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(st) => require_allowed(st, ALLOWED_STATUSES, "status")?,
+        None => existing.status.as_str(),
+    };
 
     sqlx::query(
         "UPDATE users SET name = ?, exam = ?, qualification = ?, status = ?, shift = ?, daily_time = ?, language = ?, updated_at = ? WHERE id = ?",
     )
     .bind(&name)
-    .bind(input.exam.trim())
-    .bind(qualification.trim())
-    .bind(status.trim())
-    .bind(input.shift.trim())
-    .bind(input.daily_time.trim())
-    .bind(input.language.trim())
+    .bind(exam)
+    .bind(qualification)
+    .bind(status)
+    .bind(shift)
+    .bind(daily_time)
+    .bind(language)
     .bind(now)
     .bind(&user_id)
     .execute(&state.pool)
@@ -1179,6 +1299,79 @@ pub async fn update_profile(
     Ok(Json(json!({ "user": user })))
 }
 
+fn validate_progress_payload(progress: &Value) -> Result<(), ApiError> {
+    let Some(obj) = progress.as_object() else {
+        return Err(ApiError::bad_request("Progress payload must be an object"));
+    };
+    const ALLOWED_KEYS: &[&str] = &[
+        "stats",
+        "planDate",
+        "planDone",
+        "planTopics",
+        "syllabusDone",
+        "bookmarks",
+        "recentTopics",
+    ];
+    for key in obj.keys() {
+        if !ALLOWED_KEYS.contains(&key.as_str()) {
+            return Err(ApiError::bad_request("Unsupported progress field"));
+        }
+    }
+    if let Some(pd) = obj.get("planDate") {
+        let Some(s) = pd.as_str() else {
+            return Err(ApiError::bad_request("Invalid planDate"));
+        };
+        if s.len() > 20 {
+            return Err(ApiError::bad_request("Invalid planDate"));
+        }
+    }
+    if let Some(done) = obj.get("planDone") {
+        let Some(arr) = done.as_array() else {
+            return Err(ApiError::bad_request("Invalid planDone"));
+        };
+        if arr.len() > 10 || !arr.iter().all(|v| v.is_boolean()) {
+            return Err(ApiError::bad_request("Invalid planDone entries"));
+        }
+    }
+    for (arr_key, max_len) in [
+        ("bookmarks", 500usize),
+        ("recentTopics", 20usize),
+        ("syllabusDone", 500usize),
+        ("planTopics", 20usize),
+    ] {
+        if let Some(v) = obj.get(arr_key) {
+            let Some(arr) = v.as_array() else {
+                return Err(ApiError::bad_request(format!("Invalid {arr_key}")));
+            };
+            if arr.len() > max_len {
+                return Err(ApiError::bad_request(format!("{arr_key} exceeds limit")));
+            }
+        }
+    }
+    if let Some(stats) = obj.get("stats") {
+        let Some(st_obj) = stats.as_object() else {
+            return Err(ApiError::bad_request("Invalid stats object"));
+        };
+        if let Some(days) = st_obj.get("activityDays") {
+            let Some(arr) = days.as_array() else {
+                return Err(ApiError::bad_request("Invalid activityDays"));
+            };
+            if arr.len() > 1095 || !arr.iter().all(|v| v.as_str().map(|s| s.len() <= 20).unwrap_or(false)) {
+                return Err(ApiError::bad_request("Invalid activityDays entries"));
+            }
+        }
+        if let Some(ct) = st_obj.get("completedTopics") {
+            let Some(arr) = ct.as_array() else {
+                return Err(ApiError::bad_request("Invalid completedTopics"));
+            };
+            if arr.len() > 500 {
+                return Err(ApiError::bad_request("completedTopics exceeds limit"));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub async fn update_progress(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -1186,9 +1379,7 @@ pub async fn update_progress(
 ) -> Result<Json<Value>, ApiError> {
     let user_id = require_user_id(&headers, &state).await?;
     verify_csrf_double_submit(&headers, &state.config)?;
-    if !progress.is_object() {
-        return Err(ApiError::bad_request("Progress payload must be an object"));
-    }
+    validate_progress_payload(&progress)?;
     let raw = serde_json::to_string(&progress)
         .map_err(|e| ApiError::bad_request(format!("Invalid JSON: {e}")))?;
     if raw.len() > 262_144 {
@@ -1207,4 +1398,59 @@ pub async fn update_progress(
     .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
 
     Ok(Json(json!({ "ok": true })))
+}
+
+pub async fn delete_account(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let user_id = require_user_id(&headers, &state).await?;
+    verify_csrf_double_submit(&headers, &state.config)?;
+
+    let email: Option<String> = sqlx::query_scalar("SELECT email FROM users WHERE id = ?")
+        .bind(&user_id)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
+
+    let mut tx = state
+        .pool
+        .begin()
+        .await
+        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
+
+    sqlx::query("DELETE FROM sessions WHERE user_id = ?")
+        .bind(&user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
+
+    sqlx::query("DELETE FROM user_progress WHERE user_id = ?")
+        .bind(&user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
+
+    if let Some(em) = email {
+        sqlx::query("DELETE FROM email_otps WHERE email = ?")
+            .bind(em)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
+    }
+
+    sqlx::query("DELETE FROM users WHERE id = ?")
+        .bind(&user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
+
+    tx.commit()
+        .await
+        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
+
+    let mut resp_headers = HeaderMap::new();
+    resp_headers.append(SET_COOKIE, clear_session_cookie(state.config.is_https()));
+    resp_headers.append(SET_COOKIE, clear_csrf_cookie(state.config.is_https()));
+    Ok((StatusCode::OK, resp_headers, Json(json!({ "deleted": true }))).into_response())
 }

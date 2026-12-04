@@ -1,13 +1,18 @@
-use sqlx::{sqlite::SqlitePoolOptions, SqlitePool};
+use sqlx::{
+    sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
+    SqlitePool,
+};
+use std::{str::FromStr, time::Duration};
 
 pub async fn init_pool(database_url: &str) -> Result<SqlitePool, sqlx::Error> {
+    let connect_opts = SqliteConnectOptions::from_str(database_url)?
+        .journal_mode(SqliteJournalMode::Wal)
+        .foreign_keys(true)
+        .busy_timeout(Duration::from_secs(5));
+
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
-        .connect(database_url)
-        .await?;
-
-    sqlx::query("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;")
-        .execute(&pool)
+        .connect_with(connect_opts)
         .await?;
 
     sqlx::query(

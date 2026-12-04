@@ -6,11 +6,15 @@ mod questions;
 
 use auth::AppState;
 use axum::{
-    extract::State,
+    extract::{Request, State},
     http::{
-        header::{CACHE_CONTROL, CONTENT_TYPE},
-        StatusCode,
+        header::{
+            CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, REFERRER_POLICY,
+            STRICT_TRANSPORT_SECURITY, X_CONTENT_TYPE_OPTIONS, X_FRAME_OPTIONS,
+        },
+        HeaderName, HeaderValue, StatusCode,
     },
+    middleware::{self, Next},
     response::{Html, IntoResponse, Response},
     routing::{get, post, put},
     Json, Router,
@@ -27,6 +31,14 @@ const EMBEDDED_INDEX_HTML: &str = include_str!("../index.html");
 const EMBEDDED_OG_IMAGE: &[u8] = include_bytes!("../og-image.png");
 
 pub fn build_router(state: Arc<AppState>) -> Router {
+    let trace_layer = TraceLayer::new_for_http().make_span_with(|req: &Request| {
+        tracing::info_span!(
+            "http",
+            method = %req.method(),
+            path = %req.uri().path()
+        )
+    });
+
     Router::new()
         .route("/", get(serve_index))
         .route("/og-image.png", get(serve_og_image))
@@ -40,19 +52,69 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/google", get(auth::google_start))
         .route("/api/auth/google/callback", get(auth::google_callback))
-        .route("/api/me", get(auth::get_me))
+        .route("/api/me", get(auth::get_me).delete(auth::delete_account))
         .route("/api/me/profile", put(auth::update_profile))
         .route("/api/me/progress", put(auth::update_progress))
-        .layer(TraceLayer::new_for_http())
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            security_headers_middleware,
+        ))
+        .layer(trace_layer)
         .with_state(state)
 }
 
-async fn serve_index(State(state): State<Arc<AppState>>) -> Html<String> {
+async fn security_headers_middleware(
+    State(state): State<Arc<AppState>>,
+    req: Request,
+    next: Next,
+) -> Response {
+    let mut res = next.run(req).await;
+    let headers = res.headers_mut();
+    headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    headers.insert(X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    headers.insert(
+        REFERRER_POLICY,
+        HeaderValue::from_static("strict-origin-when-cross-origin"),
+    );
+    headers.insert(
+        HeaderName::from_static("permissions-policy"),
+        HeaderValue::from_static("camera=(), microphone=(), geolocation=()"),
+    );
+    if !headers.contains_key(CONTENT_SECURITY_POLICY) {
+        headers.insert(
+            CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static(
+                "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+            ),
+        );
+    }
+    if state.config.is_https() {
+        headers.insert(
+            STRICT_TRANSPORT_SECURITY,
+            HeaderValue::from_static("max-age=31536000; includeSubDomains"),
+        );
+    }
+    res
+}
+
+async fn serve_index(State(state): State<Arc<AppState>>) -> Response {
     let raw = tokio::fs::read_to_string("index.html")
         .await
         .unwrap_or_else(|_| EMBEDDED_INDEX_HTML.to_string());
     let base = state.config.app_base_url.trim_end_matches('/');
-    Html(raw.replace("https://tnpschub.fly.dev", base))
+    let nonce = auth::random_hex_token(16);
+    let html = raw
+        .replace("https://tnpschub.fly.dev", base)
+        .replace("<script>", &format!("<script nonce=\"{nonce}\">"));
+
+    let csp = format!(
+        "default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; form-action 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+    );
+    let mut res = Html(html).into_response();
+    if let Ok(val) = HeaderValue::from_str(&csp) {
+        res.headers_mut().insert(CONTENT_SECURITY_POLICY, val);
+    }
+    res
 }
 
 async fn serve_og_image() -> Response {
@@ -623,12 +685,14 @@ mod tests {
         )
         .await;
 
-        // 1. Start Google OAuth -> extract generated state param
+        // 1. Start Google OAuth -> extract generated state param & cookie
         let start_res = app
             .clone()
             .oneshot(Request::get("/api/auth/google").body(Body::empty()).unwrap())
             .await
             .unwrap();
+        let (oauth_cookie, _) = extract_cookies(&start_res);
+        assert!(oauth_cookie.contains("tnpschub_oauth="));
         let loc = start_res
             .headers()
             .get(axum::http::header::LOCATION)
@@ -642,6 +706,26 @@ mod tests {
             .map(|(_, v)| v.into_owned())
             .unwrap();
 
+        // Missing browser OAuth binding cookie must be rejected
+        let cb_no_cookie = app
+            .clone()
+            .oneshot(
+                Request::get(format!(
+                    "/api/auth/google/callback?code=auth-code-1&state={state_param}"
+                ))
+                .body(Body::empty())
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert!(cb_no_cookie
+            .headers()
+            .get(axum::http::header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("/?auth_error="));
+
         // 2. First callback creates Google user -> redirects to /?auth=google_signup
         let cb1 = app
             .clone()
@@ -649,6 +733,7 @@ mod tests {
                 Request::get(format!(
                     "/api/auth/google/callback?code=auth-code-1&state={state_param}"
                 ))
+                .header(COOKIE, &oauth_cookie)
                 .body(Body::empty())
                 .unwrap(),
             )
@@ -668,6 +753,7 @@ mod tests {
                 Request::get(format!(
                     "/api/auth/google/callback?code=auth-code-1&state={state_param}"
                 ))
+                .header(COOKIE, &oauth_cookie)
                 .body(Body::empty())
                 .unwrap(),
             )
@@ -735,6 +821,7 @@ mod tests {
             .oneshot(Request::get("/api/auth/google").body(Body::empty()).unwrap())
             .await
             .unwrap();
+        let (oauth_cookie2, _) = extract_cookies(&start2);
         let state2 = url::Url::parse(
             start2
                 .headers()
@@ -755,6 +842,7 @@ mod tests {
                 Request::get(format!(
                     "/api/auth/google/callback?code=auth-code-2&state={state2}"
                 ))
+                .header(COOKIE, &oauth_cookie2)
                 .body(Body::empty())
                 .unwrap(),
             )
@@ -992,5 +1080,140 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(blocked_ip_otp.status(), StatusCode::TOO_MANY_REQUESTS);
+    }
+
+    #[tokio::test]
+    async fn validation_security_headers_and_account_deletion_work() {
+        let (app, mailer) = test_app().await;
+
+        // 1. Check security headers & per-request CSP nonce on index
+        let idx1 = app
+            .clone()
+            .oneshot(Request::get("/").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(idx1.status(), StatusCode::OK);
+        assert_eq!(
+            idx1.headers().get(X_CONTENT_TYPE_OPTIONS).unwrap(),
+            "nosniff"
+        );
+        assert_eq!(idx1.headers().get(X_FRAME_OPTIONS).unwrap(), "DENY");
+        let csp1 = idx1
+            .headers()
+            .get(CONTENT_SECURITY_POLICY)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(csp1.contains("'nonce-"));
+        assert!(!csp1.contains("script-src 'self' 'unsafe-inline'"));
+
+        // 2. Signup user, test invalid profile/progress rejection, then permanently delete account
+        let _ = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/register/request-otp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({"name":"Meena","email":"meena@example.com","password":"password123"})
+                            .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let otp = mailer.last_otp().unwrap();
+        let verify_res = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/register/verify-otp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({"email":"meena@example.com","otp":otp}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(verify_res.status(), StatusCode::CREATED);
+        let (cookie_header, csrf_token) = extract_cookies(&verify_res);
+
+        // Invalid exam enum rejected
+        let bad_prof = app
+            .clone()
+            .oneshot(
+                Request::put("/api/me/profile")
+                    .header("content-type", "application/json")
+                    .header(COOKIE, &cookie_header)
+                    .header("x-csrf-token", &csrf_token)
+                    .body(Body::from(
+                        json!({
+                            "name": "Meena",
+                            "exam": "Group 999",
+                            "shift": "Evening",
+                            "dailyTime": "1 hour",
+                            "language": "Tamil"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(bad_prof.status(), StatusCode::BAD_REQUEST);
+
+        // Unsupported progress field rejected
+        let bad_prog = app
+            .clone()
+            .oneshot(
+                Request::put("/api/me/progress")
+                    .header("content-type", "application/json")
+                    .header(COOKIE, &cookie_header)
+                    .header("x-csrf-token", &csrf_token)
+                    .body(Body::from(json!({ "evilKey": "bad" }).to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(bad_prog.status(), StatusCode::BAD_REQUEST);
+
+        // Delete account permanently removes user & invalidates session
+        let del_res = app
+            .clone()
+            .oneshot(
+                Request::delete("/api/me")
+                    .header(COOKIE, &cookie_header)
+                    .header("x-csrf-token", &csrf_token)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(del_res.status(), StatusCode::OK);
+
+        let me_after = app
+            .clone()
+            .oneshot(
+                Request::get("/api/me")
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(me_after.status(), StatusCode::UNAUTHORIZED);
+
+        let login_after = app
+            .oneshot(
+                Request::post("/api/auth/login")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({"email":"meena@example.com","password":"password123"}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(login_after.status(), StatusCode::UNAUTHORIZED);
     }
 }
