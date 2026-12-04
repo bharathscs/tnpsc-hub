@@ -1,0 +1,819 @@
+mod auth;
+mod config;
+mod db;
+mod email;
+mod questions;
+
+use auth::AppState;
+use axum::{
+    extract::State,
+    http::{
+        header::{CACHE_CONTROL, CONTENT_TYPE},
+        StatusCode,
+    },
+    response::{Html, IntoResponse, Response},
+    routing::{get, post, put},
+    Json, Router,
+};
+use config::Config;
+use email::ProductionEmailSender;
+use questions::QuestionStore;
+use serde_json::{json, Value};
+use std::{net::SocketAddr, sync::Arc};
+use tower_http::trace::TraceLayer;
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+
+const EMBEDDED_INDEX_HTML: &str = include_str!("../index.html");
+const EMBEDDED_OG_IMAGE: &[u8] = include_bytes!("../og-image.png");
+
+pub fn build_router(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/", get(serve_index))
+        .route("/og-image.png", get(serve_og_image))
+        .route("/api/health", get(health))
+        .route("/api/questions/summary", get(questions::get_summary))
+        .route("/api/questions", get(questions::get_questions))
+        .route("/api/auth/config", get(auth::auth_config))
+        .route("/api/auth/register/request-otp", post(auth::register_request_otp))
+        .route("/api/auth/register/verify-otp", post(auth::register_verify_otp))
+        .route("/api/auth/login", post(auth::login))
+        .route("/api/auth/logout", post(auth::logout))
+        .route("/api/auth/google", get(auth::google_start))
+        .route("/api/auth/google/callback", get(auth::google_callback))
+        .route("/api/me", get(auth::get_me))
+        .route("/api/me/profile", put(auth::update_profile))
+        .route("/api/me/progress", put(auth::update_progress))
+        .layer(TraceLayer::new_for_http())
+        .with_state(state)
+}
+
+async fn serve_index(State(state): State<Arc<AppState>>) -> Html<String> {
+    let raw = tokio::fs::read_to_string("index.html")
+        .await
+        .unwrap_or_else(|_| EMBEDDED_INDEX_HTML.to_string());
+    let base = state.config.app_base_url.trim_end_matches('/');
+    Html(raw.replace("https://tnpschub.fly.dev", base))
+}
+
+async fn serve_og_image() -> Response {
+    let bytes = tokio::fs::read("og-image.png")
+        .await
+        .unwrap_or_else(|_| EMBEDDED_OG_IMAGE.to_vec());
+    (
+        StatusCode::OK,
+        [
+            (CONTENT_TYPE, "image/png"),
+            (CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+
+async fn health(State(state): State<Arc<AppState>>) -> (StatusCode, Json<Value>) {
+    match sqlx::query("SELECT 1").execute(&state.pool).await {
+        Ok(_) => (
+            StatusCode::OK,
+            Json(json!({ "status": "ok", "db": "connected" })),
+        ),
+        Err(e) => {
+            tracing::error!("Healthcheck DB failure: {e}");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({ "status": "error", "db": "disconnected" })),
+            )
+        }
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    tracing_subscriber::registry()
+        .with(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "tnpschub_server=info,tower_http=info".into()),
+        )
+        .with(tracing_subscriber::fmt::layer())
+        .init();
+
+    config::load_dotenv_file();
+
+    let cfg = Config::from_env();
+    let pool = db::init_pool(&cfg.database_url)
+        .await
+        .expect("Failed to initialize SQLite database");
+
+    let questions = Arc::new(
+        QuestionStore::load_from_dir("questions").expect("Failed to load questions/*.json"),
+    );
+
+    let addr = SocketAddr::from(([0, 0, 0, 0], cfg.port));
+    tracing::info!(
+        "TNPSCHUB Rust backend listening on http://{} (base_url={}, email_otp={}, google_signin={}, questions={}, mcq_4opt={})",
+        addr,
+        cfg.app_base_url,
+        cfg.email_enabled(),
+        cfg.google_enabled(),
+        questions.total_questions,
+        questions.total_mcq
+    );
+
+    let state = Arc::new(AppState {
+        pool,
+        config: cfg.clone(),
+        email: Arc::new(ProductionEmailSender::new(cfg)),
+        http: reqwest::Client::new(),
+        questions,
+    });
+
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .expect("Failed to bind port");
+
+    axum::serve(listener, build_router(state))
+        .await
+        .expect("Server failed");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        body::Body,
+        http::{header::COOKIE, Request},
+    };
+    use email::{BoxFuture, EmailError, EmailSender};
+    use http_body_util::BodyExt;
+    use std::sync::Mutex;
+    use tower::ServiceExt;
+
+    struct MockEmailSender {
+        sent: Mutex<Vec<(String, String, String)>>,
+    }
+
+    impl MockEmailSender {
+        fn new() -> Self {
+            Self {
+                sent: Mutex::new(Vec::new()),
+            }
+        }
+        fn last_otp(&self) -> Option<String> {
+            self.sent.lock().unwrap().last().map(|x| x.2.clone())
+        }
+    }
+
+    impl EmailSender for MockEmailSender {
+        fn send_otp<'a>(
+            &'a self,
+            to_email: &'a str,
+            to_name: &'a str,
+            otp: &'a str,
+        ) -> BoxFuture<'a, Result<(), EmailError>> {
+            let entry = (to_email.to_string(), to_name.to_string(), otp.to_string());
+            self.sent.lock().unwrap().push(entry);
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    async fn test_app_with_urls(
+        google_token_url: String,
+        google_userinfo_url: String,
+    ) -> (Router, Arc<MockEmailSender>) {
+        let pool = db::init_pool("sqlite::memory:").await.unwrap();
+        let cfg = Config {
+            port: 8080,
+            app_base_url: "http://localhost:8080".to_string(),
+            database_url: "sqlite::memory:".to_string(),
+            session_secret: b"super-secret-test-key-32-bytes-long".to_vec(),
+            smtp_host: "smtp.gmail.com".to_string(),
+            smtp_port: 587,
+            smtp_user: Some("test@gmail.com".to_string()),
+            smtp_pass: Some("apppass123".to_string()),
+            smtp_from: Some("TNPSCHUB <test@gmail.com>".to_string()),
+            resend_api_key: None,
+            google_client_id: Some("test-google-client-id".to_string()),
+            google_client_secret: Some("test-google-secret".to_string()),
+            google_token_url,
+            google_userinfo_url,
+        };
+        let mailer = Arc::new(MockEmailSender::new());
+        let questions = Arc::new(
+            QuestionStore::load_from_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/questions")).unwrap(),
+        );
+        let state = Arc::new(AppState {
+            pool,
+            config: cfg,
+            email: mailer.clone(),
+            http: reqwest::Client::new(),
+            questions,
+        });
+        (build_router(state), mailer)
+    }
+
+    async fn test_app() -> (Router, Arc<MockEmailSender>) {
+        test_app_with_urls(
+            "https://oauth2.googleapis.com/token".to_string(),
+            "https://openidconnect.googleapis.com/v1/userinfo".to_string(),
+        )
+        .await
+    }
+
+    async fn body_json(resp: axum::response::Response) -> Value {
+        let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+        serde_json::from_slice(&bytes).unwrap()
+    }
+
+    #[tokio::test]
+    async fn full_email_otp_signup_login_profile_and_progress_flow() {
+        let (app, mailer) = test_app().await;
+
+        // 1. Health check & auth config
+        let health_res = app
+            .clone()
+            .oneshot(Request::get("/api/health").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(health_res.status(), StatusCode::OK);
+
+        let cfg_res = app
+            .clone()
+            .oneshot(Request::get("/api/auth/config").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let cfg_json = body_json(cfg_res).await;
+        assert_eq!(cfg_json["googleEnabled"], true);
+        assert_eq!(cfg_json["emailOtpEnabled"], true);
+
+        // 2. Request OTP
+        let req_otp = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/register/request-otp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "name": "Bharath",
+                            "email": "Bharath@Example.com",
+                            "password": "password123"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(req_otp.status(), StatusCode::OK);
+        let otp = mailer.last_otp().expect("OTP must be sent");
+        assert_eq!(otp.len(), 6);
+
+        // 3. Wrong OTP fails
+        let bad_verify = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/register/verify-otp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "email": "bharath@example.com",
+                            "otp": "000000"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        if otp != "000000" {
+            assert_eq!(bad_verify.status(), StatusCode::BAD_REQUEST);
+        }
+
+        // 4. Correct OTP creates account & returns HttpOnly cookie
+        let verify_res = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/register/verify-otp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "email": "bharath@example.com",
+                            "otp": otp
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(verify_res.status(), StatusCode::CREATED);
+        let cookie_header = verify_res
+            .headers()
+            .get(axum::http::header::SET_COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap()
+            .to_string();
+
+        // 5. Update profile
+        let prof_res = app
+            .clone()
+            .oneshot(
+                Request::put("/api/me/profile")
+                    .header("content-type", "application/json")
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::from(
+                        json!({
+                            "name": "Bharath K",
+                            "exam": "Group 1",
+                            "qualification": "Graduate",
+                            "status": "Working",
+                            "shift": "Night shift",
+                            "dailyTime": "2 hours",
+                            "language": "English"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(prof_res.status(), StatusCode::OK);
+        let prof_json = body_json(prof_res).await;
+        assert_eq!(prof_json["user"]["exam"], "Group 1");
+
+        // 6. Save & retrieve progress
+        let prog_res = app
+            .clone()
+            .oneshot(
+                Request::put("/api/me/progress")
+                    .header("content-type", "application/json")
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::from(
+                        json!({ "stats": { "questionsPracticed": 10, "streak": 1 } }).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(prog_res.status(), StatusCode::OK);
+
+        // 7. Login with email + password
+        let login_res = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/login")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "email": "bharath@example.com",
+                            "password": "password123"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(login_res.status(), StatusCode::OK);
+        let login_json = body_json(login_res).await;
+        assert_eq!(login_json["user"]["name"], "Bharath K");
+        assert_eq!(login_json["progress"]["stats"]["questionsPracticed"], 10);
+
+        // 8. Google OAuth redirect starts cleanly
+        let google_res = app
+            .clone()
+            .oneshot(Request::get("/api/auth/google").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(google_res.status(), StatusCode::SEE_OTHER);
+        let loc = google_res
+            .headers()
+            .get(axum::http::header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(loc.starts_with("https://accounts.google.com/o/oauth2/v2/auth"));
+    }
+
+    #[tokio::test]
+    async fn otp_cooldown_brute_force_and_auth_guards() {
+        let (app, mailer) = test_app().await;
+
+        // Protected routes reject unauthenticated / tampered cookies
+        let me_unauth = app
+            .clone()
+            .oneshot(Request::get("/api/me").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(me_unauth.status(), StatusCode::UNAUTHORIZED);
+
+        let me_tampered = app
+            .clone()
+            .oneshot(
+                Request::get("/api/me")
+                    .header(COOKIE, "tnpschub_session=ZmFrZQ.badsignature")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(me_tampered.status(), StatusCode::UNAUTHORIZED);
+
+        // Request OTP -> immediate second request hits 429 cooldown
+        let r1 = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/register/request-otp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({"name":"Kavi","email":"kavi@example.com","password":"password123"})
+                            .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(r1.status(), StatusCode::OK);
+        let real_otp = mailer.last_otp().unwrap();
+        let wrong_otp = if real_otp == "111111" { "222222" } else { "111111" };
+
+        let r2 = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/register/request-otp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({"name":"Kavi","email":"kavi@example.com","password":"password123"})
+                            .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(r2.status(), StatusCode::TOO_MANY_REQUESTS);
+
+        // 5 wrong OTP attempts lock out & invalidate the OTP on the 6th try
+        for _ in 0..5 {
+            let bad = app
+                .clone()
+                .oneshot(
+                    Request::post("/api/auth/register/verify-otp")
+                        .header("content-type", "application/json")
+                        .body(Body::from(
+                            json!({"email":"kavi@example.com","otp":wrong_otp}).to_string(),
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
+        }
+        let locked = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/register/verify-otp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({"email":"kavi@example.com","otp":real_otp}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(locked.status(), StatusCode::TOO_MANY_REQUESTS);
+
+        // Logout clears cookie
+        let logout_res = app
+            .clone()
+            .oneshot(Request::post("/api/auth/logout").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(logout_res.status(), StatusCode::OK);
+        let set_cookie = logout_res
+            .headers()
+            .get(axum::http::header::SET_COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(set_cookie.contains("Max-Age=0"));
+    }
+
+    #[tokio::test]
+    async fn google_oauth_callback_signup_and_returning_login() {
+        // Spin up a local mock Google OAuth server
+        let mock_google = Router::new()
+            .route(
+                "/token",
+                post(|| async { Json(json!({ "access_token": "mock-google-token" })) }),
+            )
+            .route(
+                "/userinfo",
+                get(|| async {
+                    Json(json!({
+                        "sub": "google-sub-999",
+                        "email": "priya@gmail.com",
+                        "email_verified": true,
+                        "name": "Priya S"
+                    }))
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, mock_google).await.unwrap();
+        });
+
+        let (app, _) = test_app_with_urls(
+            format!("http://{addr}/token"),
+            format!("http://{addr}/userinfo"),
+        )
+        .await;
+
+        // 1. Start Google OAuth -> extract generated state param
+        let start_res = app
+            .clone()
+            .oneshot(Request::get("/api/auth/google").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let loc = start_res
+            .headers()
+            .get(axum::http::header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        let parsed = url::Url::parse(loc).unwrap();
+        let state_param = parsed
+            .query_pairs()
+            .find(|(k, _)| k == "state")
+            .map(|(_, v)| v.into_owned())
+            .unwrap();
+
+        // 2. First callback creates Google user -> redirects to /?auth=google_signup
+        let cb1 = app
+            .clone()
+            .oneshot(
+                Request::get(format!(
+                    "/api/auth/google/callback?code=auth-code-1&state={state_param}"
+                ))
+                .body(Body::empty())
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(cb1.status(), StatusCode::SEE_OTHER);
+        assert_eq!(
+            cb1.headers().get(axum::http::header::LOCATION).unwrap(),
+            "/?auth=google_signup"
+        );
+        let cookie_header = cb1
+            .headers()
+            .get(axum::http::header::SET_COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap()
+            .to_string();
+
+        // Replaying same state must fail
+        let replay = app
+            .clone()
+            .oneshot(
+                Request::get(format!(
+                    "/api/auth/google/callback?code=auth-code-1&state={state_param}"
+                ))
+                .body(Body::empty())
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert!(replay
+            .headers()
+            .get(axum::http::header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("/?auth_error="));
+
+        // 3. /api/me returns Google user
+        let me = app
+            .clone()
+            .oneshot(
+                Request::get("/api/me")
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(me.status(), StatusCode::OK);
+        let me_json = body_json(me).await;
+        assert_eq!(me_json["user"]["email"], "priya@gmail.com");
+        assert_eq!(me_json["user"]["hasGoogle"], true);
+        assert_eq!(me_json["user"]["hasPassword"], false);
+
+        // 4. Attempting password OTP registration on a Google-only email returns 409 Conflict
+        let dup_otp = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/register/request-otp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({"name":"Priya","email":"priya@gmail.com","password":"password123"})
+                            .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(dup_otp.status(), StatusCode::CONFLICT);
+
+        // 5. Second Google OAuth login redirects to /?auth=google_login
+        let start2 = app
+            .clone()
+            .oneshot(Request::get("/api/auth/google").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let state2 = url::Url::parse(
+            start2
+                .headers()
+                .get(axum::http::header::LOCATION)
+                .unwrap()
+                .to_str()
+                .unwrap(),
+        )
+        .unwrap()
+        .query_pairs()
+        .find(|(k, _)| k == "state")
+        .map(|(_, v)| v.into_owned())
+        .unwrap();
+
+        let cb2 = app
+            .clone()
+            .oneshot(
+                Request::get(format!(
+                    "/api/auth/google/callback?code=auth-code-2&state={state2}"
+                ))
+                .body(Body::empty())
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            cb2.headers().get(axum::http::header::LOCATION).unwrap(),
+            "/?auth=google_login"
+        );
+    }
+
+    #[tokio::test]
+    async fn drive_questions_endpoints_work() {
+        let (app, _) = test_app().await;
+
+        let sum_res = app
+            .clone()
+            .oneshot(Request::get("/api/questions/summary").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(sum_res.status(), StatusCode::OK);
+        let sum_json = body_json(sum_res).await;
+        assert_eq!(sum_json["totalQuestions"], 2263);
+        assert_eq!(sum_json["totalMcq"], 582);
+        assert_eq!(sum_json["subjects"].as_array().unwrap().len(), 8);
+
+        let tamil_encoded: String = url::form_urlencoded::byte_serialize("தமிழ் (Tamil)".as_bytes()).collect();
+        let tamil_res = app
+            .clone()
+            .oneshot(
+                Request::get(format!("/api/questions?subject={tamil_encoded}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(tamil_res.status(), StatusCode::OK);
+        let tamil_json = body_json(tamil_res).await;
+        assert_eq!(tamil_json["questions"].as_array().unwrap().len(), 179);
+
+        let mcq_res = app
+            .clone()
+            .oneshot(
+                Request::get("/api/questions?mcqOnly=true")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(mcq_res.status(), StatusCode::OK);
+        let mcq_json = body_json(mcq_res).await;
+        let mcqs = mcq_json["questions"].as_array().unwrap();
+        assert_eq!(mcqs.len(), 582);
+        for q in mcqs {
+            let opts = q["o"].as_array().unwrap();
+            let ans_idx = q["a"].as_i64().unwrap() as usize;
+            assert_eq!(opts.len(), 4);
+            assert_eq!(opts[ans_idx].as_str().unwrap(), q["answer"].as_str().unwrap());
+        }
+    }
+
+    #[tokio::test]
+    async fn unconfigured_auth_hides_internal_details() {
+        let pool = db::init_pool("sqlite::memory:").await.unwrap();
+        let cfg = Config {
+            port: 8080,
+            app_base_url: "http://localhost:8080".to_string(),
+            database_url: "sqlite::memory:".to_string(),
+            session_secret: b"super-secret-test-key-32-bytes-long".to_vec(),
+            smtp_host: "smtp.gmail.com".to_string(),
+            smtp_port: 587,
+            smtp_user: None,
+            smtp_pass: None,
+            smtp_from: None,
+            resend_api_key: None,
+            google_client_id: Some("test-google-client-id".to_string()),
+            google_client_secret: None,
+            google_token_url: "http://127.0.0.1:0/token".to_string(),
+            google_userinfo_url: "http://127.0.0.1:0/userinfo".to_string(),
+        };
+        let questions = Arc::new(
+            QuestionStore::load_from_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/questions")).unwrap(),
+        );
+        let state = Arc::new(AppState {
+            pool,
+            config: cfg.clone(),
+            email: Arc::new(ProductionEmailSender::new(cfg)),
+            http: reqwest::Client::new(),
+            questions,
+        });
+        let app = build_router(state);
+
+        let otp_res = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/register/request-otp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "name": "Bharath",
+                            "email": "bharath@example.com",
+                            "password": "password123"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(otp_res.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let otp_json = body_json(otp_res).await;
+        let otp_err = otp_json["error"].as_str().unwrap();
+        assert!(!otp_err.contains("SMTP"));
+        assert!(!otp_err.contains(".env"));
+        assert!(otp_err.contains("temporarily unavailable"));
+
+        let g_res = app
+            .oneshot(Request::get("/api/auth/google").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(g_res.status(), StatusCode::SEE_OTHER);
+        let loc = g_res
+            .headers()
+            .get(axum::http::header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(!loc.contains("GOOGLE_CLIENT"));
+        assert!(loc.contains("temporarily"));
+    }
+
+    #[tokio::test]
+    async fn og_image_and_meta_tags_are_served() {
+        let (app, _) = test_app().await;
+
+        let index_res = app
+            .clone()
+            .oneshot(Request::get("/").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(index_res.status(), StatusCode::OK);
+        let html_bytes = index_res.into_body().collect().await.unwrap().to_bytes();
+        let html = String::from_utf8_lossy(&html_bytes);
+        assert!(html.contains(r#"property="og:image" content="http://localhost:8080/og-image.png""#));
+        assert!(html.contains(r#"name="twitter:image" content="http://localhost:8080/og-image.png""#));
+
+        let img_res = app
+            .oneshot(Request::get("/og-image.png").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(img_res.status(), StatusCode::OK);
+        assert_eq!(
+            img_res.headers().get(CONTENT_TYPE).unwrap(),
+            "image/png"
+        );
+        let bytes = img_res.into_body().collect().await.unwrap().to_bytes();
+        assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+        assert!(bytes.len() > 10_000);
+    }
+}

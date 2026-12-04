@@ -1,0 +1,40 @@
+# fly.toml app configuration file generated for tnpschub on 2026-12-03T19:20:42+05:30
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'tnpschub'
+primary_region = 'sin'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[env]
+  DATABASE_URL = 'sqlite:///data/tnpschub.db?mode=rwc'
+  PORT = '8080'
+  SMTP_HOST = 'smtp.gmail.com'
+  SMTP_PORT = '587'
+
+[[mounts]]
+  source = 'tnpschub_data'
+  destination = '/data'
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+  [[http_service.checks]]
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '10s'
+    method = 'GET'
+    path = '/api/health'
+
+[[vm]]
+  memory = '512mb'
+  cpu_kind = 'shared'
+  cpus = 1

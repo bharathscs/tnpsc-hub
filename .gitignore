@@ -1,0 +1,10 @@
+target/
+.env
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+node_modules/
+playwright-report/
+test-results/
+/tmp/
