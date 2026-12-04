@@ -18,13 +18,14 @@ use axum::{
 };
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use hmac::{Hmac, Mac};
-use rand::{Rng, RngCore};
+use rand::{rngs::OsRng as RandOsRng, Rng, RngCore};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::Sha256;
 use sqlx::{FromRow, SqlitePool};
 use std::{
-    sync::Arc,
+    collections::HashMap,
+    sync::{Arc, Mutex},
     time::{SystemTime, UNIX_EPOCH},
 };
 use url::{form_urlencoded, Url};
@@ -33,10 +34,45 @@ use uuid::Uuid;
 type HmacSha256 = Hmac<Sha256>;
 
 const SESSION_COOKIE_NAME: &str = "tnpschub_session";
+const CSRF_COOKIE_NAME: &str = "tnpschub_csrf";
 const SESSION_TTL_SECS: i64 = 30 * 24 * 60 * 60;
 const OTP_TTL_SECS: i64 = 10 * 60;
 const OTP_RESEND_COOLDOWN_SECS: i64 = 45;
 const OTP_MAX_ATTEMPTS: i64 = 5;
+
+pub struct RateLimiter {
+    buckets: Mutex<HashMap<String, Vec<i64>>>,
+}
+
+impl Default for RateLimiter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RateLimiter {
+    pub fn new() -> Self {
+        Self {
+            buckets: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub fn check_and_record(&self, key: &str, max_hits: usize, window_secs: i64) -> bool {
+        let now = now_unix();
+        let cutoff = now - window_secs;
+        let mut map = self.buckets.lock().unwrap_or_else(|e| e.into_inner());
+        if map.len() > 2048 {
+            map.retain(|_, hits| hits.iter().any(|&ts| ts > cutoff));
+        }
+        let hits = map.entry(key.to_string()).or_default();
+        hits.retain(|&ts| ts > cutoff);
+        if hits.len() >= max_hits {
+            return false;
+        }
+        hits.push(now);
+        true
+    }
+}
 
 #[derive(Clone)]
 pub struct AppState {
@@ -45,6 +81,7 @@ pub struct AppState {
     pub email: Arc<dyn EmailSender>,
     pub http: reqwest::Client,
     pub questions: Arc<QuestionStore>,
+    pub limiter: Arc<RateLimiter>,
 }
 
 #[derive(Debug)]
@@ -66,9 +103,9 @@ impl ApiError {
             message: msg.into(),
         }
     }
-    pub fn conflict(msg: impl Into<String>) -> Self {
+    pub fn forbidden(msg: impl Into<String>) -> Self {
         Self {
-            status: StatusCode::CONFLICT,
+            status: StatusCode::FORBIDDEN,
             message: msg.into(),
         }
     }
@@ -158,7 +195,6 @@ struct OtpRow {
     otp_hash: String,
     attempts: i64,
     expires_at: i64,
-    created_at: i64,
 }
 
 fn now_unix() -> i64 {
@@ -201,7 +237,7 @@ fn verify_password(password: &str, hash: &str) -> bool {
 }
 
 fn generate_otp() -> String {
-    let mut rng = rand::thread_rng();
+    let mut rng = RandOsRng;
     let code: u32 = rng.gen_range(0..1_000_000);
     format!("{code:06}")
 }
@@ -224,9 +260,20 @@ fn const_time_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
-pub fn sign_session(secret: &[u8], user_id: &str, ttl_secs: i64) -> Result<String, ApiError> {
+#[derive(Clone, Debug)]
+pub struct SessionClaims {
+    pub session_id: String,
+    pub user_id: String,
+}
+
+pub fn sign_session(
+    secret: &[u8],
+    session_id: &str,
+    user_id: &str,
+    ttl_secs: i64,
+) -> Result<String, ApiError> {
     let exp = now_unix() + ttl_secs;
-    let payload = format!("{user_id}|{exp}");
+    let payload = format!("{session_id}|{user_id}|{exp}");
     let payload_b64 = URL_SAFE_NO_PAD.encode(payload.as_bytes());
     let mut mac = HmacSha256::new_from_slice(secret)
         .map_err(|e| ApiError::internal(format!("HMAC error: {e}")))?;
@@ -235,7 +282,7 @@ pub fn sign_session(secret: &[u8], user_id: &str, ttl_secs: i64) -> Result<Strin
     Ok(format!("{payload_b64}.{sig_b64}"))
 }
 
-pub fn verify_session(secret: &[u8], token: &str) -> Option<String> {
+pub fn verify_session(secret: &[u8], token: &str) -> Option<SessionClaims> {
     let (payload_b64, sig_b64) = token.split_once('.')?;
     let mut mac = HmacSha256::new_from_slice(secret).ok()?;
     mac.update(payload_b64.as_bytes());
@@ -245,12 +292,21 @@ pub fn verify_session(secret: &[u8], token: &str) -> Option<String> {
     }
     let payload_bytes = URL_SAFE_NO_PAD.decode(payload_b64).ok()?;
     let payload = String::from_utf8(payload_bytes).ok()?;
-    let (user_id, exp_str) = payload.split_once('|')?;
-    let exp: i64 = exp_str.parse().ok()?;
-    if exp <= now_unix() || user_id.is_empty() {
+    let mut parts = payload.split('|');
+    let session_id = parts.next()?;
+    let user_id = parts.next()?;
+    let exp_str = parts.next()?;
+    if parts.next().is_some() {
         return None;
     }
-    Some(user_id.to_string())
+    let exp: i64 = exp_str.parse().ok()?;
+    if exp <= now_unix() || session_id.is_empty() || user_id.is_empty() {
+        return None;
+    }
+    Some(SessionClaims {
+        session_id: session_id.to_string(),
+        user_id: user_id.to_string(),
+    })
 }
 
 fn build_session_cookie(token: &str, is_https: bool, max_age: i64) -> Result<HeaderValue, ApiError> {
@@ -261,28 +317,170 @@ fn build_session_cookie(token: &str, is_https: bool, max_age: i64) -> Result<Hea
     HeaderValue::from_str(&val).map_err(|e| ApiError::internal(format!("Cookie error: {e}")))
 }
 
+fn build_csrf_cookie(token: &str, is_https: bool, max_age: i64) -> Result<HeaderValue, ApiError> {
+    let secure = if is_https { "; Secure" } else { "" };
+    let val = format!(
+        "{CSRF_COOKIE_NAME}={token}; SameSite=Lax; Path=/; Max-Age={max_age}{secure}"
+    );
+    HeaderValue::from_str(&val).map_err(|e| ApiError::internal(format!("Cookie error: {e}")))
+}
+
 fn clear_session_cookie(is_https: bool) -> HeaderValue {
     let secure = if is_https { "; Secure" } else { "" };
     let val = format!("{SESSION_COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0{secure}");
     HeaderValue::from_str(&val).expect("static cookie header must be valid")
 }
 
-fn extract_session_user_id(headers: &HeaderMap, secret: &[u8]) -> Option<String> {
+fn clear_csrf_cookie(is_https: bool) -> HeaderValue {
+    let secure = if is_https { "; Secure" } else { "" };
+    let val = format!("{CSRF_COOKIE_NAME}=; SameSite=Lax; Path=/; Max-Age=0{secure}");
+    HeaderValue::from_str(&val).expect("static cookie header must be valid")
+}
+
+fn get_cookie_value<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     let cookie_header = headers.get(COOKIE)?.to_str().ok()?;
     for pair in cookie_header.split(';') {
-        let trimmed = pair.trim();
-        if let Some((k, v)) = trimmed.split_once('=') {
-            if k.trim() == SESSION_COOKIE_NAME {
-                return verify_session(secret, v.trim());
+        if let Some((k, v)) = pair.trim().split_once('=') {
+            if k.trim() == name {
+                return Some(v.trim());
             }
         }
     }
     None
 }
 
+fn extract_session_claims(headers: &HeaderMap, secret: &[u8]) -> Option<SessionClaims> {
+    let token = get_cookie_value(headers, SESSION_COOKIE_NAME)?;
+    verify_session(secret, token)
+}
+
+fn random_hex_token(bytes_len: usize) -> String {
+    let mut bytes = vec![0u8; bytes_len];
+    RandOsRng.fill_bytes(&mut bytes);
+    hex::encode(bytes)
+}
+
+fn client_ip(headers: &HeaderMap) -> String {
+    if let Some(v) = headers.get("fly-client-ip").and_then(|h| h.to_str().ok()) {
+        let ip = v.trim();
+        if !ip.is_empty() {
+            return ip.to_string();
+        }
+    }
+    if let Some(v) = headers.get("x-forwarded-for").and_then(|h| h.to_str().ok()) {
+        if let Some(first) = v.split(',').next().map(str::trim).filter(|s| !s.is_empty()) {
+            return first.to_string();
+        }
+    }
+    "local".to_string()
+}
+
+fn url_origin(raw: &str) -> Option<String> {
+    let u = Url::parse(raw).ok()?;
+    let scheme = u.scheme().to_ascii_lowercase();
+    let host = u.host_str()?.to_ascii_lowercase();
+    let port_part = match (scheme.as_str(), u.port()) {
+        ("http", Some(80)) | ("https", Some(443)) | (_, None) => String::new(),
+        (_, Some(p)) => format!(":{p}"),
+    };
+    Some(format!("{scheme}://{host}{port_part}"))
+}
+
+fn verify_same_origin(headers: &HeaderMap, config: &Config) -> Result<(), ApiError> {
+    let source = headers
+        .get("origin")
+        .or_else(|| headers.get("referer"))
+        .and_then(|v| v.to_str().ok());
+    let Some(raw) = source else {
+        return Ok(());
+    };
+    let req_origin = url_origin(raw)
+        .ok_or_else(|| ApiError::forbidden("Forbidden cross-origin request"))?;
+    if let Some(base_origin) = url_origin(&config.app_base_url) {
+        if req_origin == base_origin {
+            return Ok(());
+        }
+    }
+    if let Some(host) = headers.get("host").and_then(|v| v.to_str().ok()) {
+        let scheme = if config.is_https() { "https" } else { "http" };
+        if let Some(host_origin) = url_origin(&format!("{scheme}://{}", host.trim())) {
+            if req_origin == host_origin {
+                return Ok(());
+            }
+        }
+    }
+    Err(ApiError::forbidden("Forbidden cross-origin request"))
+}
+
+fn verify_csrf_double_submit(headers: &HeaderMap, config: &Config) -> Result<(), ApiError> {
+    verify_same_origin(headers, config)?;
+    let Some(cookie_csrf) = get_cookie_value(headers, CSRF_COOKIE_NAME) else {
+        return Err(ApiError::forbidden("Missing CSRF verification token"));
+    };
+    let Some(header_csrf) = headers.get("x-csrf-token").and_then(|v| v.to_str().ok()) else {
+        return Err(ApiError::forbidden("Missing CSRF verification header"));
+    };
+    if cookie_csrf.is_empty() || !const_time_eq(cookie_csrf.as_bytes(), header_csrf.trim().as_bytes()) {
+        return Err(ApiError::forbidden("Invalid CSRF verification token"));
+    }
+    Ok(())
+}
+
+async fn create_session_headers(state: &AppState, user_id: &str) -> Result<HeaderMap, ApiError> {
+    let now = now_unix();
+    let expires_at = now + SESSION_TTL_SECS;
+    let session_id = Uuid::new_v4().to_string();
+
+    let _ = sqlx::query("DELETE FROM sessions WHERE expires_at <= ?")
+        .bind(now)
+        .execute(&state.pool)
+        .await;
+
+    sqlx::query("INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+        .bind(&session_id)
+        .bind(user_id)
+        .bind(expires_at)
+        .bind(now)
+        .execute(&state.pool)
+        .await
+        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
+
+    let token = sign_session(
+        &state.config.session_secret,
+        &session_id,
+        user_id,
+        SESSION_TTL_SECS,
+    )?;
+    let session_cookie = build_session_cookie(&token, state.config.is_https(), SESSION_TTL_SECS)?;
+    let csrf_cookie = build_csrf_cookie(
+        &random_hex_token(24),
+        state.config.is_https(),
+        SESSION_TTL_SECS,
+    )?;
+
+    let mut headers = HeaderMap::new();
+    headers.append(SET_COOKIE, session_cookie);
+    headers.append(SET_COOKIE, csrf_cookie);
+    Ok(headers)
+}
+
 async fn require_user_id(headers: &HeaderMap, state: &AppState) -> Result<String, ApiError> {
-    extract_session_user_id(headers, &state.config.session_secret)
-        .ok_or_else(|| ApiError::unauthorized("Please log in to continue"))
+    let claims = extract_session_claims(headers, &state.config.session_secret)
+        .ok_or_else(|| ApiError::unauthorized("Please log in to continue"))?;
+    let exists: Option<String> = sqlx::query_scalar(
+        "SELECT id FROM sessions WHERE id = ? AND user_id = ? AND expires_at > ?",
+    )
+    .bind(&claims.session_id)
+    .bind(&claims.user_id)
+    .bind(now_unix())
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
+
+    if exists.is_none() {
+        return Err(ApiError::unauthorized("Please log in to continue"));
+    }
+    Ok(claims.user_id)
 }
 
 async fn load_user_and_progress(
@@ -325,8 +523,17 @@ pub struct RequestOtpInput {
 
 pub async fn register_request_otp(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(input): Json<RequestOtpInput>,
 ) -> Result<Json<Value>, ApiError> {
+    verify_same_origin(&headers, &state.config)?;
+    let ip = client_ip(&headers);
+    if !state.limiter.check_and_record(&format!("otp_ip:{ip}"), 10, 900) {
+        return Err(ApiError::too_many(
+            "Too many verification requests from this network. Please wait a few minutes.",
+        ));
+    }
+
     let name = input.name.trim().to_string();
     if name.is_empty() || name.len() > 80 {
         return Err(ApiError::bad_request("Please enter your full name (1–80 characters)"));
@@ -336,38 +543,39 @@ pub async fn register_request_otp(
         return Err(ApiError::bad_request("Password must be between 8 and 128 characters"));
     }
 
-    if let Some(existing) = sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE email = ?")
-        .bind(&email)
-        .fetch_optional(&state.pool)
-        .await
-        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?
+    if !state.limiter.check_and_record(&format!("otp_cooldown:{email}"), 1, OTP_RESEND_COOLDOWN_SECS)
+        || !state.limiter.check_and_record(&format!("otp_hour:{email}"), 5, 3600)
     {
-        if existing.google_sub.is_some() && existing.password_hash.is_none() {
-            return Err(ApiError::conflict(
-                "This email is already registered with Google Sign-In. Click Continue with Google to log in.",
-            ));
-        }
-        return Err(ApiError::conflict(
-            "An account with this email already exists. Please log in instead.",
+        return Err(ApiError::too_many(
+            "Please wait before requesting another verification code.",
         ));
     }
 
     let now = now_unix();
-    if let Some(prev) = sqlx::query_as::<_, OtpRow>(
-        "SELECT id, name, password_hash, otp_hash, attempts, expires_at, created_at FROM email_otps WHERE email = ? ORDER BY created_at DESC LIMIT 1",
-    )
-    .bind(&email)
-    .fetch_optional(&state.pool)
-    .await
-    .map_err(|e| ApiError::internal(format!("DB error: {e}")))?
+    let generic_msg = "If this email is available, we have sent a 6-digit verification code.";
+
+    if sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE email = ?")
+        .bind(&email)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?
+        .is_some()
     {
-        let elapsed = now - prev.created_at;
-        if elapsed < OTP_RESEND_COOLDOWN_SECS {
-            let wait = OTP_RESEND_COOLDOWN_SECS - elapsed;
-            return Err(ApiError::too_many(format!(
-                "Please wait {wait}s before requesting another verification code."
-            )));
+        if !state.config.email_enabled() {
+            let user_msg = if state.config.google_enabled() {
+                "OTP service temporarily unavailable, please try Google login."
+            } else {
+                "OTP service temporarily unavailable. Please try again later."
+            };
+            return Err(ApiError {
+                status: StatusCode::SERVICE_UNAVAILABLE,
+                message: user_msg.to_string(),
+            });
         }
+        return Ok(Json(json!({
+            "message": generic_msg,
+            "email": email
+        })));
     }
 
     let password_hash = hash_password(&input.password)?;
@@ -404,7 +612,7 @@ pub async fn register_request_otp(
 
         return match err {
             EmailError::NotConfigured(msg) => {
-                tracing::error!("OTP email service not configured for {email}: {msg}");
+                tracing::error!("OTP email service not configured: {msg}");
                 let user_msg = if state.config.google_enabled() {
                     "OTP service temporarily unavailable, please try Google login."
                 } else {
@@ -416,7 +624,7 @@ pub async fn register_request_otp(
                 })
             }
             EmailError::DeliveryFailed(msg) => {
-                tracing::error!("OTP email delivery failed for {email}: {msg}");
+                tracing::error!("OTP email delivery failed: {msg}");
                 let user_msg = if state.config.google_enabled() {
                     "Could not send verification email right now. Please try again or use Google login."
                 } else {
@@ -431,7 +639,7 @@ pub async fn register_request_otp(
     }
 
     Ok(Json(json!({
-        "message": "Verification code sent to your email",
+        "message": generic_msg,
         "email": email
     })))
 }
@@ -444,34 +652,40 @@ pub struct VerifyOtpInput {
 
 pub async fn register_verify_otp(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(input): Json<VerifyOtpInput>,
 ) -> Result<Response, ApiError> {
+    verify_same_origin(&headers, &state.config)?;
+    let ip = client_ip(&headers);
+    if !state.limiter.check_and_record(&format!("verify_otp_ip:{ip}"), 20, 600) {
+        return Err(ApiError::too_many(
+            "Too many verification attempts. Please wait a few minutes and try again.",
+        ));
+    }
+
     let email = normalize_email(&input.email)?;
     let otp = input.otp.trim();
     if otp.len() != 6 || !otp.chars().all(|c| c.is_ascii_digit()) {
         return Err(ApiError::bad_request("Enter the 6-digit verification code"));
     }
 
+    let invalid_otp_msg = "Invalid or expired verification code. Please check the code or request a new one.";
     let now = now_unix();
     let row = sqlx::query_as::<_, OtpRow>(
-        "SELECT id, name, password_hash, otp_hash, attempts, expires_at, created_at FROM email_otps WHERE email = ? ORDER BY created_at DESC LIMIT 1",
+        "SELECT id, name, password_hash, otp_hash, attempts, expires_at FROM email_otps WHERE email = ? ORDER BY created_at DESC LIMIT 1",
     )
     .bind(&email)
     .fetch_optional(&state.pool)
     .await
     .map_err(|e| ApiError::internal(format!("DB error: {e}")))?
-    .ok_or_else(|| {
-        ApiError::bad_request("No pending verification code found. Please request a new code.")
-    })?;
+    .ok_or_else(|| ApiError::bad_request(invalid_otp_msg))?;
 
     if row.expires_at <= now {
         let _ = sqlx::query("DELETE FROM email_otps WHERE id = ?")
             .bind(&row.id)
             .execute(&state.pool)
             .await;
-        return Err(ApiError::bad_request(
-            "Verification code expired. Please request a new code.",
-        ));
+        return Err(ApiError::bad_request(invalid_otp_msg));
     }
 
     if row.attempts >= OTP_MAX_ATTEMPTS {
@@ -491,7 +705,7 @@ pub async fn register_verify_otp(
             .execute(&state.pool)
             .await
             .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
-        return Err(ApiError::bad_request("Invalid verification code. Please try again."));
+        return Err(ApiError::bad_request(invalid_otp_msg));
     }
 
     let existing: Option<String> = sqlx::query_scalar("SELECT id FROM users WHERE email = ?")
@@ -500,7 +714,11 @@ pub async fn register_verify_otp(
         .await
         .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
     if existing.is_some() {
-        return Err(ApiError::conflict("An account with this email already exists"));
+        let _ = sqlx::query("DELETE FROM email_otps WHERE email = ?")
+            .bind(&email)
+            .execute(&state.pool)
+            .await;
+        return Err(ApiError::bad_request(invalid_otp_msg));
     }
 
     let user_id = Uuid::new_v4().to_string();
@@ -522,12 +740,8 @@ pub async fn register_verify_otp(
         .execute(&state.pool)
         .await;
 
-    let token = sign_session(&state.config.session_secret, &user_id, SESSION_TTL_SECS)?;
-    let cookie = build_session_cookie(&token, state.config.is_https(), SESSION_TTL_SECS)?;
+    let headers = create_session_headers(&state, &user_id).await?;
     let (user, progress) = load_user_and_progress(&state.pool, &user_id).await?;
-
-    let mut headers = HeaderMap::new();
-    headers.insert(SET_COOKIE, cookie);
 
     Ok((
         StatusCode::CREATED,
@@ -547,39 +761,54 @@ pub struct LoginInput {
     pub password: String,
 }
 
+const DUMMY_ARGON2_HASH: &str =
+    "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHQxMjM0NTY3OA$R8w6Q0fK0fJ2kF8N3sP4oQ7rU9vW1xY3zB5cD7eF9gH";
+
 pub async fn login(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(input): Json<LoginInput>,
 ) -> Result<Response, ApiError> {
+    verify_same_origin(&headers, &state.config)?;
+    let ip = client_ip(&headers);
+    if !state.limiter.check_and_record(&format!("login_ip:{ip}"), 15, 600) {
+        return Err(ApiError::too_many(
+            "Too many login attempts from this network. Please wait a few minutes.",
+        ));
+    }
+
     let email = normalize_email(&input.email)?;
-    if input.password.is_empty() {
+    if input.password.is_empty() || input.password.len() > 128 {
         return Err(ApiError::bad_request("Please enter your password"));
+    }
+
+    if !state.limiter.check_and_record(&format!("login_email:{email}"), 8, 600) {
+        return Err(ApiError::too_many(
+            "Too many login attempts. Please wait a few minutes and try again.",
+        ));
     }
 
     let user = sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE email = ?")
         .bind(&email)
         .fetch_optional(&state.pool)
         .await
-        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?
-        .ok_or_else(|| ApiError::unauthorized("Invalid email or password"))?;
+        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
 
-    let Some(pw_hash) = user.password_hash.as_deref() else {
-        return Err(ApiError::bad_request(
-            "This account was created with Google Sign-In. Please click Continue with Google.",
-        ));
+    let valid = match user.as_ref().and_then(|u| u.password_hash.as_deref()) {
+        Some(pw_hash) => verify_password(&input.password, pw_hash),
+        None => {
+            let _ = verify_password(&input.password, DUMMY_ARGON2_HASH);
+            false
+        }
     };
 
-    if !verify_password(&input.password, pw_hash) {
+    if !valid {
         return Err(ApiError::unauthorized("Invalid email or password"));
     }
 
-    let user_id = user.id.clone();
-    let token = sign_session(&state.config.session_secret, &user_id, SESSION_TTL_SECS)?;
-    let cookie = build_session_cookie(&token, state.config.is_https(), SESSION_TTL_SECS)?;
+    let user_id = user.unwrap().id;
+    let headers = create_session_headers(&state, &user_id).await?;
     let (pub_user, progress) = load_user_and_progress(&state.pool, &user_id).await?;
-
-    let mut headers = HeaderMap::new();
-    headers.insert(SET_COOKIE, cookie);
 
     Ok((
         StatusCode::OK,
@@ -592,10 +821,22 @@ pub async fn login(
         .into_response())
 }
 
-pub async fn logout(State(state): State<Arc<AppState>>) -> Response {
+pub async fn logout(
+    State(state): State<Arc<AppState>>,
+    req_headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    verify_same_origin(&req_headers, &state.config)?;
+    if let Some(claims) = extract_session_claims(&req_headers, &state.config.session_secret) {
+        verify_csrf_double_submit(&req_headers, &state.config)?;
+        let _ = sqlx::query("DELETE FROM sessions WHERE id = ?")
+            .bind(&claims.session_id)
+            .execute(&state.pool)
+            .await;
+    }
     let mut headers = HeaderMap::new();
-    headers.insert(SET_COOKIE, clear_session_cookie(state.config.is_https()));
-    (StatusCode::OK, headers, Json(json!({ "ok": true }))).into_response()
+    headers.append(SET_COOKIE, clear_session_cookie(state.config.is_https()));
+    headers.append(SET_COOKIE, clear_csrf_cookie(state.config.is_https()));
+    Ok((StatusCode::OK, headers, Json(json!({ "ok": true }))).into_response())
 }
 
 fn redirect_with_auth_error(msg: &str) -> Response {
@@ -840,15 +1081,9 @@ pub async fn google_callback(
         }
     };
 
-    let Ok(token) = sign_session(&state.config.session_secret, &user_id, SESSION_TTL_SECS) else {
+    let Ok(headers) = create_session_headers(&state, &user_id).await else {
         return redirect_with_auth_error("Could not issue session cookie.");
     };
-    let Ok(cookie) = build_session_cookie(&token, state.config.is_https(), SESSION_TTL_SECS) else {
-        return redirect_with_auth_error("Could not build session cookie.");
-    };
-
-    let mut headers = HeaderMap::new();
-    headers.insert(SET_COOKIE, cookie);
     let target = if is_new {
         "/?auth=google_signup"
     } else {
@@ -860,13 +1095,27 @@ pub async fn google_callback(
 pub async fn get_me(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<Response, ApiError> {
     let user_id = require_user_id(&headers, &state).await?;
     let (user, progress) = load_user_and_progress(&state.pool, &user_id).await?;
-    Ok(Json(json!({
-        "user": user,
-        "progress": progress
-    })))
+    let mut resp_headers = HeaderMap::new();
+    if get_cookie_value(&headers, CSRF_COOKIE_NAME).is_none() {
+        let csrf_cookie = build_csrf_cookie(
+            &random_hex_token(24),
+            state.config.is_https(),
+            SESSION_TTL_SECS,
+        )?;
+        resp_headers.insert(SET_COOKIE, csrf_cookie);
+    }
+    Ok((
+        StatusCode::OK,
+        resp_headers,
+        Json(json!({
+            "user": user,
+            "progress": progress
+        })),
+    )
+        .into_response())
 }
 
 #[derive(Deserialize)]
@@ -887,6 +1136,7 @@ pub async fn update_profile(
     Json(input): Json<UpdateProfileInput>,
 ) -> Result<Json<Value>, ApiError> {
     let user_id = require_user_id(&headers, &state).await?;
+    verify_csrf_double_submit(&headers, &state.config)?;
     let name = input.name.trim().to_string();
     if name.is_empty() || name.len() > 80 {
         return Err(ApiError::bad_request("Full name cannot be empty"));
@@ -935,6 +1185,7 @@ pub async fn update_progress(
     Json(progress): Json<Value>,
 ) -> Result<Json<Value>, ApiError> {
     let user_id = require_user_id(&headers, &state).await?;
+    verify_csrf_double_submit(&headers, &state.config)?;
     if !progress.is_object() {
         return Err(ApiError::bad_request("Progress payload must be an object"));
     }

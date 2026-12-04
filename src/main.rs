@@ -124,6 +124,7 @@ async fn main() {
         email: Arc::new(ProductionEmailSender::new(cfg)),
         http: reqwest::Client::new(),
         questions,
+        limiter: Arc::new(auth::RateLimiter::new()),
     });
 
     let listener = tokio::net::TcpListener::bind(addr)
@@ -206,8 +207,28 @@ mod tests {
             email: mailer.clone(),
             http: reqwest::Client::new(),
             questions,
+            limiter: Arc::new(auth::RateLimiter::new()),
         });
         (build_router(state), mailer)
+    }
+
+    fn extract_cookies(resp: &axum::response::Response) -> (String, String) {
+        let mut pairs = Vec::new();
+        let mut csrf = String::new();
+        for val in resp.headers().get_all(axum::http::header::SET_COOKIE) {
+            if let Ok(s) = val.to_str() {
+                if let Some(kv) = s.split(';').next() {
+                    let kv_t = kv.trim();
+                    pairs.push(kv_t.to_string());
+                    if let Some((k, v)) = kv_t.split_once('=') {
+                        if k == "tnpschub_csrf" {
+                            csrf = v.to_string();
+                        }
+                    }
+                }
+            }
+        }
+        (pairs.join("; "), csrf)
     }
 
     async fn test_app() -> (Router, Arc<MockEmailSender>) {
@@ -305,16 +326,59 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(verify_res.status(), StatusCode::CREATED);
-        let cookie_header = verify_res
-            .headers()
-            .get(axum::http::header::SET_COOKIE)
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .split(';')
-            .next()
-            .unwrap()
-            .to_string();
+        let (cookie_header, csrf_token) = extract_cookies(&verify_res);
+        assert!(!csrf_token.is_empty());
+
+        // Missing or cross-origin CSRF must be rejected with 403
+        let missing_csrf = app
+            .clone()
+            .oneshot(
+                Request::put("/api/me/profile")
+                    .header("content-type", "application/json")
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::from(
+                        json!({
+                            "name": "Bharath K",
+                            "exam": "Group 1",
+                            "qualification": "Graduate",
+                            "status": "Working",
+                            "shift": "Night shift",
+                            "dailyTime": "2 hours",
+                            "language": "English"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(missing_csrf.status(), StatusCode::FORBIDDEN);
+
+        let evil_origin = app
+            .clone()
+            .oneshot(
+                Request::put("/api/me/profile")
+                    .header("content-type", "application/json")
+                    .header("origin", "https://evil.example")
+                    .header(COOKIE, &cookie_header)
+                    .header("x-csrf-token", &csrf_token)
+                    .body(Body::from(
+                        json!({
+                            "name": "Bharath K",
+                            "exam": "Group 1",
+                            "qualification": "Graduate",
+                            "status": "Working",
+                            "shift": "Night shift",
+                            "dailyTime": "2 hours",
+                            "language": "English"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(evil_origin.status(), StatusCode::FORBIDDEN);
 
         // 5. Update profile
         let prof_res = app
@@ -323,6 +387,7 @@ mod tests {
                 Request::put("/api/me/profile")
                     .header("content-type", "application/json")
                     .header(COOKIE, &cookie_header)
+                    .header("x-csrf-token", &csrf_token)
                     .body(Body::from(
                         json!({
                             "name": "Bharath K",
@@ -350,6 +415,7 @@ mod tests {
                 Request::put("/api/me/progress")
                     .header("content-type", "application/json")
                     .header(COOKIE, &cookie_header)
+                    .header("x-csrf-token", &csrf_token)
                     .body(Body::from(
                         json!({ "stats": { "questionsPracticed": 10, "streak": 1 } }).to_string(),
                     ))
@@ -358,6 +424,32 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(prog_res.status(), StatusCode::OK);
+
+        // 6b. Logout revokes the server-side session token immediately
+        let logout_res = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/logout")
+                    .header(COOKIE, &cookie_header)
+                    .header("x-csrf-token", &csrf_token)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(logout_res.status(), StatusCode::OK);
+
+        let replayed_me = app
+            .clone()
+            .oneshot(
+                Request::get("/api/me")
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(replayed_me.status(), StatusCode::UNAUTHORIZED);
 
         // 7. Login with email + password
         let login_res = app
@@ -567,16 +659,7 @@ mod tests {
             cb1.headers().get(axum::http::header::LOCATION).unwrap(),
             "/?auth=google_signup"
         );
-        let cookie_header = cb1
-            .headers()
-            .get(axum::http::header::SET_COOKIE)
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .split(';')
-            .next()
-            .unwrap()
-            .to_string();
+        let (cookie_header, _) = extract_cookies(&cb1);
 
         // Replaying same state must fail
         let replay = app
@@ -615,7 +698,7 @@ mod tests {
         assert_eq!(me_json["user"]["hasGoogle"], true);
         assert_eq!(me_json["user"]["hasPassword"], false);
 
-        // 4. Attempting password OTP registration on a Google-only email returns 409 Conflict
+        // 4. Attempting password OTP registration or password login on Google-only email returns generic anti-enumeration responses
         let dup_otp = app
             .clone()
             .oneshot(
@@ -629,7 +712,22 @@ mod tests {
             )
             .await
             .unwrap();
-        assert_eq!(dup_otp.status(), StatusCode::CONFLICT);
+        assert_eq!(dup_otp.status(), StatusCode::OK);
+
+        let pw_login_on_google = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/login")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({"email":"priya@gmail.com","password":"password123"})
+                            .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(pw_login_on_google.status(), StatusCode::UNAUTHORIZED);
 
         // 5. Second Google OAuth login redirects to /?auth=google_login
         let start2 = app
@@ -746,6 +844,7 @@ mod tests {
             email: Arc::new(ProductionEmailSender::new(cfg)),
             http: reqwest::Client::new(),
             questions,
+            limiter: Arc::new(auth::RateLimiter::new()),
         });
         let app = build_router(state);
 
@@ -815,5 +914,83 @@ mod tests {
         let bytes = img_res.into_body().collect().await.unwrap().to_bytes();
         assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
         assert!(bytes.len() > 10_000);
+    }
+
+    #[tokio::test]
+    async fn rate_limiting_blocks_login_bruteforce_and_ip_otp_floods() {
+        let (app, _) = test_app().await;
+
+        for i in 0..8 {
+            let res = app
+                .clone()
+                .oneshot(
+                    Request::post("/api/auth/login")
+                        .header("content-type", "application/json")
+                        .header("fly-client-ip", format!("198.51.100.{i}"))
+                        .body(Body::from(
+                            json!({"email":"victim@example.com","password":"wrongpass"}).to_string(),
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+        }
+
+        let blocked_login = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/login")
+                    .header("content-type", "application/json")
+                    .header("fly-client-ip", "198.51.100.99")
+                    .body(Body::from(
+                        json!({"email":"victim@example.com","password":"wrongpass"}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(blocked_login.status(), StatusCode::TOO_MANY_REQUESTS);
+
+        for i in 0..10 {
+            let res = app
+                .clone()
+                .oneshot(
+                    Request::post("/api/auth/register/request-otp")
+                        .header("content-type", "application/json")
+                        .header("fly-client-ip", "203.0.113.5")
+                        .body(Body::from(
+                            json!({
+                                "name": "Test User",
+                                "email": format!("flood{i}@example.com"),
+                                "password": "password123"
+                            })
+                            .to_string(),
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(res.status(), StatusCode::OK);
+        }
+
+        let blocked_ip_otp = app
+            .oneshot(
+                Request::post("/api/auth/register/request-otp")
+                    .header("content-type", "application/json")
+                    .header("fly-client-ip", "203.0.113.5")
+                    .body(Body::from(
+                        json!({
+                            "name": "Test User",
+                            "email": "flood10@example.com",
+                            "password": "password123"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(blocked_ip_otp.status(), StatusCode::TOO_MANY_REQUESTS);
     }
 }

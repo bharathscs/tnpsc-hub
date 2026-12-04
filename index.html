@@ -871,14 +871,29 @@ async function ensureMockMcqs(){
   }
 }
 
+function getCookie(name){
+  const prefix = name + '=';
+  for(const part of document.cookie.split(';')){
+    const s = part.trim();
+    if(s.startsWith(prefix)) return decodeURIComponent(s.slice(prefix.length));
+  }
+  return '';
+}
+
 async function apiFetch(path, opts = {}){
   if(window.location.protocol === 'file:'){
     throw new Error('Please open this site using an HTTP or HTTPS web address.');
   }
+  const method = String(opts.method || 'GET').toUpperCase();
+  const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  if(method !== 'GET' && method !== 'HEAD'){
+    const csrf = getCookie('tnpschub_csrf');
+    if(csrf) headers['X-CSRF-Token'] = csrf;
+  }
   const res = await fetch(path, {
     credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
-    ...opts
+    ...opts,
+    headers
   });
   let data = {};
   try{ data = await res.json(); }catch(_){}
