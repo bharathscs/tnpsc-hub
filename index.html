@@ -657,25 +657,96 @@ const MOCK_TESTS = [
   {id:'vao',exam:'VAO',title:'Tamil & Civics Mock',desc:'4-option MCQs from Tamil, Civics & Social Science',badge:'Targeted MCQ',officialQs:200,simQs:12,subjects:['தமிழ் (Tamil)','குடிமையியல் (Civics)','சமூக அறிவியல் (Social Science)']}
 ];
 
+const IST_PARTS_FMT = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+});
+const IST_HOUR_FMT = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Kolkata',
+  hour: '2-digit',
+  hour12: false
+});
+const PENDING_SYNC_KEY = 'tnpschub_pending_sync_v1';
+
+const SUBJECT_TOPICS = {
+  'குடிமையியல் (Civics)': [
+    'Indian Constitution & Preamble',
+    'Fundamental Rights & Duties',
+    'Union & State Legislature',
+    'Local Governance & Election Commission'
+  ],
+  'தமிழ் (Tamil)': [
+    'சங்க இலக்கியம் & செய்யுள்',
+    'திருக்குறள் & அறநூல்கள்',
+    'தமிழ் அறிஞர்கள் & தொண்டு',
+    'உரைநடை & பொதுத்தமிழ்'
+  ],
+  'அறிவியல் (Science)': [
+    'Force, Motion & Electricity',
+    'Acids, Bases & Periodic Elements',
+    'Human Health, Nutrition & Genetics',
+    'Botany, Environment & Optics'
+  ],
+  'வரலாறு (History)': [
+    'Indus Valley, Pallavas & Cholas',
+    'Delhi Sultanate & Mughal Rule',
+    'Indian National Movement',
+    'Tamil Nadu Freedom Fighters & Reformers'
+  ],
+  'புவியியல் (Geography)': [
+    'India Rivers, Monsoons & Soils',
+    'Tamil Nadu Physiography & Districts',
+    'Minerals, Energy & Agriculture',
+    'Disaster Management & Conservation'
+  ],
+  'சமூக அறிவியல் (Social Science)': [
+    'Unit 8: TN Society & Heritage',
+    'Unit 9: Welfare & TN Administration',
+    'Transport, Trade & Demography',
+    'Social Justice & Reform Movements'
+  ],
+  'பொருளாதாரம் (Economics)': [
+    'Five-Year Plans & NITI Aayog',
+    'RBI Monetary Policy & GST',
+    'Poverty, Employment & Rural Schemes',
+    'Tamil Nadu Economy & Growth'
+  ],
+  'TNPSC இலக்கணம் (10 வருட வினாக்கள் தொகுப்பு)': [
+    'எழுத்து & சொல் இலக்கணம் PYQs',
+    'பொருள் & யாப்பு இலக்கணம் PYQs',
+    'அணிகள் & வினைமுற்று PYQs',
+    'இலக்கிய நயம் & தொடர் இலக்கணம்'
+  ]
+};
+
 function localDateKey(date = new Date()){
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  const parts = {};
+  for(const p of IST_PARTS_FMT.formatToParts(date)){
+    if(p.type !== 'literal') parts[p.type] = p.value;
+  }
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+function shiftDateKey(dateKey, deltaDays){
+  const [y, m, d] = String(dateKey || localDateKey()).split('-').map(Number);
+  const utc = new Date(Date.UTC(y, m - 1, d + deltaDays, 12, 0, 0));
+  return utc.toISOString().slice(0, 10);
 }
 
 function computeStreak(days){
   if(!Array.isArray(days) || days.length === 0) return 0;
   const set = new Set(days);
-  const cursor = new Date();
-  if(!set.has(localDateKey(cursor))){
-    cursor.setDate(cursor.getDate() - 1);
-    if(!set.has(localDateKey(cursor))) return 0;
+  let cursor = localDateKey();
+  if(!set.has(cursor)){
+    cursor = shiftDateKey(cursor, -1);
+    if(!set.has(cursor)) return 0;
   }
   let count = 0;
-  while(set.has(localDateKey(cursor))){
+  while(set.has(cursor)){
     count++;
-    cursor.setDate(cursor.getDate() - 1);
+    cursor = shiftDateKey(cursor, -1);
   }
   return count;
 }
@@ -719,6 +790,7 @@ function defaultState(){
     },
     planDate:localDateKey(),
     planDone:[false,false,false],
+    planTopics:[],
     syllabusDone:[],
     bookmarks:[],
     recentTopics:[]
@@ -751,6 +823,7 @@ function loadState(){
       stats:loadedStats,
       planDate:today,
       planDone:samePlanDay&&Array.isArray(parsed.planDone)&&parsed.planDone.length===3?parsed.planDone:base.planDone,
+      planTopics:Array.isArray(parsed.planTopics)?parsed.planTopics.slice(-15):base.planTopics,
       syllabusDone:Array.isArray(parsed.syllabusDone)?parsed.syllabusDone:base.syllabusDone,
       bookmarks:Array.isArray(parsed.bookmarks)?parsed.bookmarks:base.bookmarks,
       recentTopics:Array.isArray(parsed.recentTopics)?parsed.recentTopics.filter(r => SUBJECT_NAMES.has(r.subject)):base.recentTopics
@@ -762,22 +835,53 @@ function loadState(){
 
 let progressSyncTimer = null;
 
+function buildProgressPayload(){
+  return {
+    stats: state.stats,
+    planDate: state.planDate,
+    planDone: state.planDone,
+    planTopics: Array.isArray(state.planTopics) ? state.planTopics.slice(-15) : [],
+    syllabusDone: state.syllabusDone,
+    bookmarks: state.bookmarks,
+    recentTopics: state.recentTopics
+  };
+}
+
+function markPendingSync(pending){
+  try{
+    if(pending) localStorage.setItem(PENDING_SYNC_KEY, '1');
+    else localStorage.removeItem(PENDING_SYNC_KEY);
+  }catch(_){}
+}
+
+function hasPendingSync(){
+  try{ return localStorage.getItem(PENDING_SYNC_KEY) === '1'; }catch(_){ return false; }
+}
+
+async function syncProgressNow(){
+  if(!state.loggedIn || window.location.protocol === 'file:') return false;
+  try{
+    await apiFetch('/api/me/progress', {
+      method:'PUT',
+      body:JSON.stringify(buildProgressPayload())
+    });
+    markPendingSync(false);
+    return true;
+  }catch(err){
+    if(!err || !err.status || err.status >= 500){
+      markPendingSync(true);
+    }
+    return false;
+  }
+}
+
 function saveState(syncRemote = true){
   try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(_){}
   if(syncRemote && state.loggedIn && window.location.protocol !== 'file:'){
+    markPendingSync(true);
     clearTimeout(progressSyncTimer);
     progressSyncTimer = setTimeout(() => {
-      apiFetch('/api/me/progress', {
-        method:'PUT',
-        body:JSON.stringify({
-          stats: state.stats,
-          planDate: state.planDate,
-          planDone: state.planDone,
-          syllabusDone: state.syllabusDone,
-          bookmarks: state.bookmarks,
-          recentTopics: state.recentTopics
-        })
-      }).catch(()=>{});
+      syncProgressNow();
     }, 250);
   }
 }
@@ -900,7 +1004,9 @@ async function apiFetch(path, opts = {}){
   let data = {};
   try{ data = await res.json(); }catch(_){}
   if(!res.ok){
-    throw new Error(data.error || `Request failed (${res.status})`);
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
   }
   return data;
 }
@@ -943,10 +1049,12 @@ function applyServerSession(payload){
     stats: loadedStats,
     planDate: today,
     planDone: samePlanDay && Array.isArray(p.planDone) && p.planDone.length === 3 ? p.planDone : fresh.planDone,
+    planTopics: Array.isArray(p.planTopics) ? p.planTopics.slice(-15) : fresh.planTopics,
     syllabusDone: Array.isArray(p.syllabusDone) ? p.syllabusDone : fresh.syllabusDone,
     bookmarks: Array.isArray(p.bookmarks) ? p.bookmarks : fresh.bookmarks,
     recentTopics: Array.isArray(p.recentTopics) ? p.recentTopics.filter(r => SUBJECT_NAMES.has(r.subject)) : fresh.recentTopics
   };
+  markPendingSync(false);
   saveState(false);
 }
 
@@ -1492,6 +1600,7 @@ async function logout(){
   try{ await apiFetch('/api/auth/logout', { method: 'POST' }); }catch(_){}
   state = defaultState();
   try{ localStorage.removeItem(STORAGE_KEY); }catch(_){}
+  markPendingSync(false);
   showLanding();
   toast('Logged out');
 }
@@ -1514,7 +1623,7 @@ function head(k,t,d,action=''){
 }
 
 function greetingText(){
-  const hr = new Date().getHours();
+  const hr = Number(IST_HOUR_FMT.format(new Date())) % 24;
   if(hr < 12) return 'Good morning';
   if(hr < 17) return 'Good afternoon';
   return 'Good evening';
@@ -1527,20 +1636,93 @@ function dailyTargetCount(){
 }
 
 function getPlanItems(){
+  const today = localDateKey();
+  const yesterday = shiftDateKey(today, -1);
   const time = state.user.dailyTime;
   const shift = state.user.shift;
   const exam = state.user.exam;
   const slots = shift === 'Morning'
-    ? ['Evening', 'Evening', 'Night']
-    : shift === 'Night shift'
-      ? ['Afternoon', 'Afternoon', 'Evening']
-      : ['Morning', 'Evening', 'Night'];
-  const mins = time === '30 minutes' ? [10, 10, 10] : time === '2 hours' ? [30, 55, 35] : [15, 25, 20];
-  return [
-    {title:'Revise yesterday’s topic',meta:`${slots[0]} · ${mins[0]} minutes`},
-    {title:`${exam} core study: ${state.user.language} medium`,meta:`${slots[1]} · ${mins[1]} minutes`},
-    {title:'Practice quiz & error review',meta:`${slots[2]} · ${mins[2]} minutes`}
-  ];
+    ? ['Evening Focus (6:30 PM)', 'Evening Deep Study (7:30 PM)', 'Night Revision (9:00 PM)']
+    : shift === 'Evening'
+      ? ['Early Morning (6:30 AM)', 'Pre-Work Drill (8:30 AM)', 'Late Night Recap (10:00 PM)']
+      : shift === 'Night shift'
+        ? ['Afternoon Focus (2:00 PM)', 'Afternoon Drill (4:00 PM)', 'Pre-Shift Recap (6:30 PM)']
+        : ['Morning Peak (7:00 AM)', 'Afternoon Practice (2:30 PM)', 'Evening Revision (7:00 PM)'];
+  const mins = time === '30 minutes' ? [10, 12, 8] : time === '2 hours' ? [40, 50, 30] : [20, 25, 15];
+
+  const allEntries = Array.isArray(state.planTopics) ? state.planTopics : [];
+  const yesterdaySet = new Set(
+    allEntries
+      .filter(e => String(e).startsWith(yesterday + '|'))
+      .map(e => String(e).split('|')[2] || '')
+      .filter(Boolean)
+  );
+  let todayEntries = allEntries
+    .filter(e => String(e).startsWith(today + '|'))
+    .map(e => {
+      const parts = String(e).split('|');
+      return { subject: parts[1] || '', topic: parts[2] || '' };
+    })
+    .filter(x => x.subject && x.topic && !yesterdaySet.has(x.topic));
+
+  const examCfg = EXAM_CATALOG.find(x => x.id === exam) || EXAM_CATALOG[3];
+  const daySeed = Number(today.replace(/-/g, '')) || 1;
+  const recentSubjs = new Set((state.recentTopics || []).slice(0, 2).map(r => r.subject));
+
+  if(todayEntries.length !== 3){
+    const ranked = (examCfg.subjects || SUBJECTS.map(s => s.name)).map((subj, idx) => {
+      const st = state.stats.subjectStats[subj] || { attempted: 0, correct: 0 };
+      let score = 260 - idx * 3;
+      if(st.attempted > 0){
+        const acc = Math.round((st.correct / st.attempted) * 100);
+        score = acc < 80 ? 280 + (100 - acc) * 3 : 200 + (100 - acc);
+      }else if(recentSubjs.has(subj)){
+        score -= 10;
+      }
+      const tie = (daySeed + idx * 7) % 11;
+      return { subj, score: score + tie * 0.1 };
+    }).sort((a, b) => b.score - a.score);
+
+    const picked = [];
+    const usedTopics = new Set(yesterdaySet);
+    for(let i = 0; i < 3; i++){
+      const subj = ranked[i % ranked.length].subj;
+      const pool = SUBJECT_TOPICS[subj] || ['Core Syllabus Revision', 'Previous Year Questions', 'Topic Practice Set'];
+      const avail = pool.filter(t => !usedTopics.has(t));
+      const candidates = avail.length > 0 ? avail : pool;
+      const chosen = candidates[(daySeed + i) % candidates.length];
+      usedTopics.add(chosen);
+      picked.push({ subject: subj, topic: chosen });
+    }
+    todayEntries = picked;
+    const minKeepDate = shiftDateKey(today, -3);
+    const keptHistory = allEntries.filter(e => {
+      const d = String(e).split('|')[0] || '';
+      return d && d !== today && d >= minKeepDate;
+    });
+    state.planTopics = [
+      ...keptHistory,
+      ...todayEntries.map(x => `${today}|${x.subject}|${x.topic}`)
+    ].slice(-15);
+    state.planDate = today;
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(_){}
+  }
+
+  return todayEntries.map((item, i) => {
+    const st = state.stats.subjectStats[item.subject] || { attempted: 0, correct: 0 };
+    const acc = st.attempted > 0 ? Math.round((st.correct / st.attempted) * 100) : null;
+    const tag = i === 0 && acc !== null && acc < 75
+      ? `Weak area focus (${acc}% accuracy)`
+      : i === 2
+        ? `${state.user.language} quiz & recap`
+        : `${exam} study block`;
+    return {
+      subject: item.subject,
+      topic: item.topic,
+      title: `${item.subject.split(' (')[0]}: ${item.topic}`,
+      meta: `${slots[i]} · ${mins[i]} min · ${tag}`
+    };
+  });
 }
 
 function togglePlanItem(idx){
@@ -2382,12 +2564,11 @@ function progress(){
   const activeSet = new Set(state.stats.activityDays);
   const todayKey = localDateKey();
   const calDays = Array.from({length:28}, (_,i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (27 - i));
-    const key = localDateKey(d);
+    const key = shiftDateKey(todayKey, -(27 - i));
+    const dayNum = Number(key.slice(8, 10));
     const done = activeSet.has(key);
     const isToday = key === todayKey;
-    return `<div class="day ${done?'done':''} ${isToday?'today':''}" title="${esc(key)}">${d.getDate()}</div>`;
+    return `<div class="day ${done?'done':''} ${isToday?'today':''}" title="${esc(key)} (IST)">${dayNum}</div>`;
   }).join('');
 
   return `
@@ -2426,10 +2607,14 @@ function progress(){
 }
 
 async function savePlanner(){
+  const today = localDateKey();
   state.user.dailyTime = document.getElementById('planTime').value;
   state.user.shift = document.getElementById('planShift').value;
   state.user.exam = document.getElementById('planExam').value;
-  saveState(false);
+  state.planTopics = (state.planTopics || []).filter(e => !String(e).startsWith(today + '|'));
+  state.planDone = [false, false, false];
+  getPlanItems();
+  saveState(true);
   syncTopbar();
   render();
   if(state.loggedIn && window.location.protocol !== 'file:'){
@@ -2482,12 +2667,22 @@ function planner(){
 async function saveProfile(){
   const name = document.getElementById('profName').value.trim();
   if(!name){ toast('Full name cannot be empty'); return; }
+  const today = localDateKey();
+  const prevKey = `${state.user.exam}|${state.user.dailyTime}|${state.user.shift}`;
   state.user.name = name;
   state.user.exam = document.getElementById('profExam').value;
   state.user.language = document.getElementById('profLang').value;
   state.user.dailyTime = document.getElementById('profTime').value;
   state.user.shift = document.getElementById('profShift').value;
-  saveState(false);
+  const nextKey = `${state.user.exam}|${state.user.dailyTime}|${state.user.shift}`;
+  if(prevKey !== nextKey){
+    state.planTopics = (state.planTopics || []).filter(e => !String(e).startsWith(today + '|'));
+    state.planDone = [false, false, false];
+    getPlanItems();
+    saveState(true);
+  }else{
+    saveState(false);
+  }
   syncTopbar();
   render();
   if(state.loggedIn && window.location.protocol !== 'file:'){
@@ -2630,6 +2825,9 @@ async function initApp(){
   }
 
   try{
+    if(state.loggedIn && hasPendingSync()){
+      await syncProgressNow();
+    }
     const me = await apiFetch('/api/me');
     applyServerSession(me);
     if(authResult === 'google_signup'){
@@ -2649,12 +2847,27 @@ async function initApp(){
     }else{
       enterApp();
     }
-  }catch(_){
-    state = defaultState();
-    try{ localStorage.removeItem(STORAGE_KEY); }catch(_){}
-    showLanding();
+  }catch(err){
+    if(err && err.status === 401){
+      state = defaultState();
+      try{ localStorage.removeItem(STORAGE_KEY); }catch(_){}
+      markPendingSync(false);
+      showLanding();
+    }else if(state.loggedIn){
+      enterApp('Offline mode — showing saved progress');
+    }else{
+      showLanding();
+    }
   }
 }
+
+window.addEventListener('online', () => {
+  if(state.loggedIn && hasPendingSync()){
+    syncProgressNow().then(ok => {
+      if(ok) toast('Back online — study progress synced');
+    });
+  }
+});
 
 function bindGlobalEvents(){
   document.addEventListener('click', e => {
