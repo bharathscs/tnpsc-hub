@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TNPSCHUB — Student Portal</title>
 <meta name="description" content="Crack TNPSC Group 1, 2, 2A, 4 and VAO with a shift-aware daily study plan, practice questions, mock tests, and progress tracking in Tamil, English or Tanglish.">
+<link rel="canonical" href="https://tnpschub.fly.dev/">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="theme-color" content="#10233f">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"TNPSCHUB","url":"https://tnpschub.fly.dev/","description":"Shift-aware daily study plans, practice questions, and mock tests for TNPSC Group 1, 2, 2A, 4 and VAO in Tamil, English or Tanglish."}</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23f5a623'/%3E%3Cg fill='none' stroke='%2310233f' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 18h13a7 7 0 0 1 7 7v21a5 5 0 0 0-5-5H12z'/%3E%3Cpath d='M52 18H39a7 7 0 0 0-7 7v21a5 5 0 0 1 5-5h15z'/%3E%3Cpath d='m37 30 3.5 3.5 7-7'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -91,7 +95,7 @@ button{cursor:pointer}
 .feature,.exam{padding:22px;background:#fff;border:1px solid var(--line);border-radius:13px}
 .feature-icon{width:34px;height:34px;border-radius:9px;background:#fff3df;color:var(--accent);display:grid;place-items:center;font-weight:900;margin-bottom:14px}
 .exam-grid{grid-template-columns:repeat(5,1fr)}
-.exam{background:#fff;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:14px;cursor:pointer;transition:border-color .15s ease,transform .15s ease,box-shadow .15s ease;width:100%}
+.exam{background:#fff;text-align:left;text-decoration:none;color:inherit;display:flex;flex-direction:column;justify-content:space-between;gap:14px;cursor:pointer;transition:border-color .15s ease,transform .15s ease,box-shadow .15s ease;width:100%}
 .exam:hover{border-color:var(--orange);transform:translateY(-2px);box-shadow:0 8px 20px rgba(16,35,63,.07)}
 .exam-pattern{display:block;font-size:12px;font-weight:750;color:var(--accent);letter-spacing:.15px;line-height:1.35}
 .exam strong{display:block;color:var(--navy);font-size:19px;margin:7px 0 5px}
@@ -552,18 +556,30 @@ const EXAM_CATALOG = [
 let activeSyllabusExam = 'Group 4';
 let preferredExam = '';
 
+function examSlug(examId){
+  return String(examId || 'group-4').toLowerCase().replace(/\s+/g, '-');
+}
+
+function examFromPath(pathname = window.location.pathname){
+  const m = String(pathname || '').match(/^\/exams\/([a-z0-9-]+)\/?$/i);
+  if(!m) return null;
+  const slug = m[1].toLowerCase();
+  const found = EXAM_CATALOG.find(ex => examSlug(ex.id) === slug);
+  return found ? found.id : null;
+}
+
 function renderExamGrid(){
   const grid = document.getElementById('examGrid');
   if(!grid) return;
   grid.innerHTML = EXAM_CATALOG.map(ex => `
-    <button class="exam" type="button" data-act="exam-syllabus" data-exam="${esc(ex.id)}">
+    <a class="exam" href="/exams/${esc(examSlug(ex.id))}" data-act="exam-syllabus" data-exam="${esc(ex.id)}">
       <div>
         <span class="exam-pattern">${esc(ex.pattern)}</span>
         <strong>${esc(ex.id)}</strong>
         <small class="muted">${esc(ex.posts)}</small>
       </div>
       <span class="exam-link">Syllabus &amp; pattern ${svgIcon('chevron-right', 14)}</span>
-    </button>
+    </a>
   `).join('');
 }
 
@@ -631,16 +647,23 @@ function renderSyllabusPage(){
   `;
 }
 
-function openExamSyllabus(examId){
+function openExamSyllabus(examId, pushHistory = true){
   activeSyllabusExam = examId;
   clearQuizTimer();
   document.getElementById('landing').classList.add('hidden');
   document.getElementById('auth').classList.add('hidden');
   document.getElementById('app').classList.add('hidden');
+  document.getElementById('legal')?.classList.add('hidden');
   document.getElementById('syllabus').classList.remove('hidden');
   renderSyllabusPage();
   syncTopbar();
   ensureSummary();
+  if(pushHistory && window.location.protocol !== 'file:'){
+    const nextPath = `/exams/${examSlug(examId)}`;
+    if(window.location.pathname !== nextPath){
+      try{ window.history.pushState({ examId }, '', nextPath); }catch(_){}
+    }
+  }
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
@@ -1108,7 +1131,7 @@ function syncTopbar(){
   }
 }
 
-function showLanding(scrollSectionId = ''){
+function showLanding(scrollSectionId = '', pushHistory = true){
   if(state.loggedIn){
     enterApp();
     return;
@@ -1123,6 +1146,9 @@ function showLanding(scrollSectionId = ''){
   document.getElementById('legal')?.classList.add('hidden');
   document.getElementById('landing').classList.remove('hidden');
   syncTopbar();
+  if(pushHistory && window.location.protocol !== 'file:' && window.location.pathname !== '/'){
+    try{ window.history.pushState({}, '', '/'); }catch(_){}
+  }
   if(scrollSectionId){
     const target = document.getElementById(scrollSectionId);
     if(target) target.scrollIntoView({behavior:'smooth'});
@@ -2800,9 +2826,11 @@ async function initApp(){
     window.history.replaceState({}, '', window.location.pathname);
   }
 
+  const pathExam = examFromPath();
   if(window.location.protocol === 'file:'){
     if(state.loggedIn) enterApp();
-    else showLanding();
+    else if(pathExam) openExamSyllabus(pathExam, false);
+    else showLanding('', false);
     return;
   }
 
@@ -2852,14 +2880,24 @@ async function initApp(){
       state = defaultState();
       try{ localStorage.removeItem(STORAGE_KEY); }catch(_){}
       markPendingSync(false);
-      showLanding();
+      if(pathExam) openExamSyllabus(pathExam, false);
+      else showLanding('', false);
     }else if(state.loggedIn){
       enterApp('Offline mode — showing saved progress');
+    }else if(pathExam){
+      openExamSyllabus(pathExam, false);
     }else{
-      showLanding();
+      showLanding('', false);
     }
   }
 }
+
+window.addEventListener('popstate', () => {
+  if(state.loggedIn) return;
+  const exId = examFromPath();
+  if(exId) openExamSyllabus(exId, false);
+  else showLanding('', false);
+});
 
 window.addEventListener('online', () => {
   if(state.loggedIn && hasPendingSync()){
@@ -2868,6 +2906,10 @@ window.addEventListener('online', () => {
     });
   }
 });
+
+if('serviceWorker' in navigator && window.location.protocol !== 'file:'){
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
 
 function bindGlobalEvents(){
   document.addEventListener('click', e => {
@@ -2884,7 +2926,7 @@ function bindGlobalEvents(){
       case 'logout': logout(); break;
       case 'toggle-more': toggleMoreSheet(); break;
       case 'close-more': closeMoreSheet(); break;
-      case 'exam-syllabus': openExamSyllabus(el.dataset.exam || 'Group 4'); break;
+      case 'exam-syllabus': e.preventDefault(); openExamSyllabus(el.dataset.exam || 'Group 4'); break;
       case 'exam-signup': startExamSignup(el.dataset.exam || 'Group 4'); break;
       case 'legal-back': if(state.loggedIn) enterApp(); else showLanding(); break;
       case 'google-auth': startGoogleAuth(); break;

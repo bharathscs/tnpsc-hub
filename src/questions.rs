@@ -206,12 +206,20 @@ impl QuestionStore {
     }
 }
 
-pub async fn get_summary(State(state): State<Arc<AppState>>) -> Json<Value> {
-    Json(json!({
-        "subjects": state.questions.summaries,
-        "totalQuestions": state.questions.total_questions,
-        "totalMcq": state.questions.total_mcq
-    }))
+pub async fn get_summary(
+    State(state): State<Arc<AppState>>,
+) -> (
+    [(axum::http::header::HeaderName, &'static str); 1],
+    Json<Value>,
+) {
+    (
+        [(axum::http::header::CACHE_CONTROL, "public, max-age=300")],
+        Json(json!({
+            "subjects": state.questions.summaries,
+            "totalQuestions": state.questions.total_questions,
+            "totalMcq": state.questions.total_mcq
+        })),
+    )
 }
 
 #[derive(Deserialize)]
@@ -224,7 +232,13 @@ pub struct QuestionsQuery {
 pub async fn get_questions(
     State(state): State<Arc<AppState>>,
     Query(q): Query<QuestionsQuery>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<
+    (
+        [(axum::http::header::HeaderName, &'static str); 1],
+        Json<Value>,
+    ),
+    ApiError,
+> {
     let mcq_only = q.mcq_only.unwrap_or(false);
     let mut result: Vec<PublicQuestion> = Vec::new();
 
@@ -255,5 +269,8 @@ pub async fn get_questions(
         }
     }
 
-    Ok(Json(json!({ "questions": result })))
+    Ok((
+        [(axum::http::header::CACHE_CONTROL, "public, max-age=300")],
+        Json(json!({ "questions": result })),
+    ))
 }

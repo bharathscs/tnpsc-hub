@@ -1,0 +1,25 @@
+{
+  "name": "TNPSCHUB — TNPSC Exam Study Plan & Practice",
+  "short_name": "TNPSCHUB",
+  "description": "Shift-aware daily study plans, practice questions, and mock tests for TNPSC Group 1, 2, 2A, 4 and VAO.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#faf8f3",
+  "theme_color": "#10233f",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

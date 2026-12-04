@@ -6,7 +6,7 @@ mod questions;
 
 use auth::AppState;
 use axum::{
-    extract::{Request, State},
+    extract::{Path, Request, State},
     http::{
         header::{
             CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, REFERRER_POLICY,
@@ -24,11 +24,62 @@ use email::ProductionEmailSender;
 use questions::QuestionStore;
 use serde_json::{json, Value};
 use std::{net::SocketAddr, sync::Arc};
-use tower_http::trace::TraceLayer;
+use tower_http::{compression::CompressionLayer, trace::TraceLayer};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 const EMBEDDED_INDEX_HTML: &str = include_str!("../index.html");
+const EMBEDDED_OFFLINE_HTML: &str = include_str!("../offline.html");
+const EMBEDDED_MANIFEST: &str = include_str!("../manifest.webmanifest");
+const EMBEDDED_SW_JS: &str = include_str!("../sw.js");
 const EMBEDDED_OG_IMAGE: &[u8] = include_bytes!("../og-image.png");
+const EMBEDDED_ICON_192: &[u8] = include_bytes!("../icon-192.png");
+const EMBEDDED_ICON_512: &[u8] = include_bytes!("../icon-512.png");
+
+struct ExamSeo {
+    slug: &'static str,
+    id: &'static str,
+    pattern: &'static str,
+    posts: &'static str,
+    overview: &'static str,
+}
+
+const EXAM_SEO_PAGES: &[ExamSeo] = &[
+    ExamSeo {
+        slug: "group-1",
+        id: "Group 1",
+        pattern: "Prelims + Mains + Interview",
+        posts: "Deputy Collector, DSP & State Civil Services",
+        overview: "Three-stage state executive selection covering Degree-standard General Studies and Aptitude.",
+    },
+    ExamSeo {
+        slug: "group-2",
+        id: "Group 2",
+        pattern: "Prelims + Descriptive Mains",
+        posts: "Municipal Commissioner, Sub-Registrar & Civil Posts",
+        overview: "Combined Civil Services Examination-II (Interview / Executive & General Mains track).",
+    },
+    ExamSeo {
+        slug: "group-2a",
+        id: "Group 2A",
+        pattern: "Prelims + CBT Mains · Non-interview",
+        posts: "ASO, Senior Inspector & Audit Assistant Posts",
+        overview: "Combined Civil Services Examination-II non-interview track filled through objective Computer-Based Mains.",
+    },
+    ExamSeo {
+        slug: "group-4",
+        id: "Group 4",
+        pattern: "Single Objective Paper (200 Qs)",
+        posts: "Junior Assistant, Typist & Bill Collector",
+        overview: "Direct selection single OMR exam combining General Tamil (or English Eligibility) with SSLC-standard General Studies.",
+    },
+    ExamSeo {
+        slug: "vao",
+        id: "VAO",
+        pattern: "Part of Group 4 Single Exam",
+        posts: "Village Administrative Officer & Revenue Posts",
+        overview: "Selected through TNPSC Group 4 merit list with emphasis on SSLC General Studies, Tamil & Rural Administration.",
+    },
+];
 
 pub fn build_router(state: Arc<AppState>) -> Router {
     let trace_layer = TraceLayer::new_for_http().make_span_with(|req: &Request| {
@@ -41,7 +92,15 @@ pub fn build_router(state: Arc<AppState>) -> Router {
 
     Router::new()
         .route("/", get(serve_index))
+        .route("/exams/{slug}", get(serve_exam_page))
+        .route("/robots.txt", get(serve_robots))
+        .route("/sitemap.xml", get(serve_sitemap))
+        .route("/manifest.webmanifest", get(serve_manifest))
+        .route("/offline.html", get(serve_offline))
+        .route("/sw.js", get(serve_sw))
         .route("/og-image.png", get(serve_og_image))
+        .route("/icon-192.png", get(serve_icon_192))
+        .route("/icon-512.png", get(serve_icon_512))
         .route("/api/health", get(health))
         .route("/api/questions/summary", get(questions::get_summary))
         .route("/api/questions", get(questions::get_questions))
@@ -59,6 +118,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             state.clone(),
             security_headers_middleware,
         ))
+        .layer(CompressionLayer::new())
         .layer(trace_layer)
         .with_state(state)
 }
@@ -97,11 +157,7 @@ async fn security_headers_middleware(
     res
 }
 
-async fn serve_index(State(state): State<Arc<AppState>>) -> Response {
-    let raw = tokio::fs::read_to_string("index.html")
-        .await
-        .unwrap_or_else(|_| EMBEDDED_INDEX_HTML.to_string());
-    let base = state.config.app_base_url.trim_end_matches('/');
+fn html_with_csp(raw: String, base: &str) -> Response {
     let nonce = auth::random_hex_token(16);
     let html = raw
         .replace("https://tnpschub.fly.dev", base)
@@ -117,19 +173,206 @@ async fn serve_index(State(state): State<Arc<AppState>>) -> Response {
     res
 }
 
-async fn serve_og_image() -> Response {
-    let bytes = tokio::fs::read("og-image.png")
+async fn read_html_template() -> String {
+    tokio::fs::read_to_string("index.html")
         .await
-        .unwrap_or_else(|_| EMBEDDED_OG_IMAGE.to_vec());
+        .unwrap_or_else(|_| EMBEDDED_INDEX_HTML.to_string())
+}
+
+async fn serve_index(State(state): State<Arc<AppState>>) -> Response {
+    let raw = read_html_template().await;
+    let base = state.config.app_base_url.trim_end_matches('/');
+    html_with_csp(raw, base)
+}
+
+async fn serve_exam_page(
+    State(state): State<Arc<AppState>>,
+    Path(slug): Path<String>,
+) -> Response {
+    let clean_slug = slug.trim().to_ascii_lowercase();
+    let Some(ex) = EXAM_SEO_PAGES.iter().find(|x| x.slug == clean_slug) else {
+        return (StatusCode::NOT_FOUND, "Exam page not found").into_response();
+    };
+
+    let base = state.config.app_base_url.trim_end_matches('/');
+    let raw = read_html_template().await;
+    let exam_url = format!("{base}/exams/{}", ex.slug);
+    let exam_title = format!("TNPSC {} Syllabus & Exam Pattern — TNPSCHUB", ex.id);
+    let exam_desc = format!(
+        "TNPSC {} ({}) — {}. Daily shift-aware study plan and practice questions on TNPSCHUB.",
+        ex.id, ex.pattern, ex.posts
+    );
+    let course_ld = json!({
+        "@context": "https://schema.org",
+        "@type": "Course",
+        "name": format!("TNPSC {} Preparation Plan", ex.id),
+        "description": format!("{} {}", ex.overview, ex.posts),
+        "url": exam_url,
+        "provider": {
+            "@type": "Organization",
+            "name": "TNPSCHUB",
+            "url": base
+        }
+    })
+    .to_string();
+
+    let subjects_html: String = state
+        .questions
+        .summaries
+        .iter()
+        .map(|s| {
+            format!(
+                "<li><b>{}</b> — {} questions ({} 4-option MCQs)</li>",
+                s.name, s.total, s.mcq_count
+            )
+        })
+        .collect();
+
+    let ssr_syllabus = format!(
+        "<div class=\"card\" style=\"padding:28px\">\
+         <div class=\"eyebrow\">{}</div>\
+         <h1 style=\"color:var(--navy);margin:6px 0 8px\">TNPSC {} Syllabus &amp; Exam Pattern</h1>\
+         <p class=\"muted\">{}</p>\
+         <p><b>Key posts:</b> {}</p>\
+         <a class=\"btn primary\" href=\"/\">Open Interactive {} Study Plan →</a>\
+         <h3 style=\"margin-top:20px\">Subject Question Bank Coverage</h3>\
+         <ul>{}</ul>\
+         </div>",
+        ex.pattern, ex.id, ex.overview, ex.posts, ex.id, subjects_html
+    );
+
+    let customized = raw
+        .replace(
+            "<title>TNPSCHUB — Student Portal</title>",
+            &format!("<title>{exam_title}</title>"),
+        )
+        .replace(
+            "Crack TNPSC Group 1, 2, 2A, 4 and VAO with a shift-aware daily study plan, practice questions, mock tests, and progress tracking in Tamil, English or Tanglish.",
+            &exam_desc,
+        )
+        .replace(
+            "<link rel=\"canonical\" href=\"https://tnpschub.fly.dev/\">",
+            &format!("<link rel=\"canonical\" href=\"{exam_url}\">"),
+        )
+        .replace(
+            "{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"TNPSCHUB\",\"url\":\"https://tnpschub.fly.dev/\",\"description\":\"Shift-aware daily study plans, practice questions, and mock tests for TNPSC Group 1, 2, 2A, 4 and VAO in Tamil, English or Tanglish.\"}",
+            &course_ld,
+        )
+        .replace("<section id=\"landing\">", "<section id=\"landing\" class=\"hidden\">")
+        .replace("<section id=\"syllabus\" class=\"hidden\">", "<section id=\"syllabus\">")
+        .replace(
+            "<div class=\"container syllabus-page\" id=\"syllabusContent\"></div>",
+            &format!("<div class=\"container syllabus-page\" id=\"syllabusContent\">{ssr_syllabus}</div>"),
+        );
+
+    html_with_csp(customized, base)
+}
+
+async fn serve_robots(State(state): State<Arc<AppState>>) -> Response {
+    let base = state.config.app_base_url.trim_end_matches('/');
+    let body = format!("User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {base}/sitemap.xml\n");
     (
         StatusCode::OK,
         [
-            (CONTENT_TYPE, "image/png"),
-            (CACHE_CONTROL, "public, max-age=86400"),
+            (CONTENT_TYPE, "text/plain; charset=utf-8"),
+            (CACHE_CONTROL, "public, max-age=3600"),
         ],
-        bytes,
+        body,
     )
         .into_response()
+}
+
+async fn serve_sitemap(State(state): State<Arc<AppState>>) -> Response {
+    let base = state.config.app_base_url.trim_end_matches('/');
+    let mut urls = format!("<url><loc>{base}/</loc><priority>1.0</priority></url>");
+    for ex in EXAM_SEO_PAGES {
+        urls.push_str(&format!(
+            "<url><loc>{base}/exams/{}</loc><priority>0.8</priority></url>",
+            ex.slug
+        ));
+    }
+    let xml = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">{urls}</urlset>\n"
+    );
+    (
+        StatusCode::OK,
+        [
+            (CONTENT_TYPE, "application/xml; charset=utf-8"),
+            (CACHE_CONTROL, "public, max-age=3600"),
+        ],
+        xml,
+    )
+        .into_response()
+}
+
+async fn serve_manifest() -> Response {
+    let text = tokio::fs::read_to_string("manifest.webmanifest")
+        .await
+        .unwrap_or_else(|_| EMBEDDED_MANIFEST.to_string());
+    (
+        StatusCode::OK,
+        [
+            (CONTENT_TYPE, "application/manifest+json; charset=utf-8"),
+            (CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        text,
+    )
+        .into_response()
+}
+
+async fn serve_offline() -> Response {
+    let html = tokio::fs::read_to_string("offline.html")
+        .await
+        .unwrap_or_else(|_| EMBEDDED_OFFLINE_HTML.to_string());
+    let mut res = Html(html).into_response();
+    res.headers_mut().insert(
+        CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+        ),
+    );
+    res
+}
+
+async fn serve_sw() -> Response {
+    let js = tokio::fs::read_to_string("sw.js")
+        .await
+        .unwrap_or_else(|_| EMBEDDED_SW_JS.to_string());
+    (
+        StatusCode::OK,
+        [
+            (CONTENT_TYPE, "application/javascript; charset=utf-8"),
+            (CACHE_CONTROL, "no-cache"),
+            (HeaderName::from_static("service-worker-allowed"), "/"),
+        ],
+        js,
+    )
+        .into_response()
+}
+
+async fn serve_png_asset(file_name: &str, embedded: &'static [u8], max_age: &str) -> Response {
+    let bytes = tokio::fs::read(file_name)
+        .await
+        .unwrap_or_else(|_| embedded.to_vec());
+    let mut res = (StatusCode::OK, bytes).into_response();
+    res.headers_mut()
+        .insert(CONTENT_TYPE, HeaderValue::from_static("image/png"));
+    if let Ok(val) = HeaderValue::from_str(max_age) {
+        res.headers_mut().insert(CACHE_CONTROL, val);
+    }
+    res
+}
+
+async fn serve_og_image() -> Response {
+    serve_png_asset("og-image.png", EMBEDDED_OG_IMAGE, "public, max-age=86400").await
+}
+
+async fn serve_icon_192() -> Response {
+    serve_png_asset("icon-192.png", EMBEDDED_ICON_192, "public, max-age=604800").await
+}
+
+async fn serve_icon_512() -> Response {
+    serve_png_asset("icon-512.png", EMBEDDED_ICON_512, "public, max-age=604800").await
 }
 
 async fn health(State(state): State<Arc<AppState>>) -> (StatusCode, Json<Value>) {
@@ -1204,6 +1447,7 @@ mod tests {
         assert_eq!(me_after.status(), StatusCode::UNAUTHORIZED);
 
         let login_after = app
+            .clone()
             .oneshot(
                 Request::post("/api/auth/login")
                     .header("content-type", "application/json")
@@ -1215,5 +1459,108 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(login_after.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn seo_routes_compression_and_pwa_assets_are_served() {
+        let (app, _email) = test_app().await;
+
+        let index_gz = app
+            .clone()
+            .oneshot(
+                Request::get("/")
+                    .header("accept-encoding", "gzip")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(index_gz.status(), StatusCode::OK);
+        assert_eq!(
+            index_gz
+                .headers()
+                .get(axum::http::header::CONTENT_ENCODING)
+                .and_then(|v| v.to_str().ok()),
+            Some("gzip")
+        );
+
+        let robots = app
+            .clone()
+            .oneshot(Request::get("/robots.txt").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(robots.status(), StatusCode::OK);
+        let robots_txt = String::from_utf8(
+            robots
+                .into_body()
+                .collect()
+                .await
+                .unwrap()
+                .to_bytes()
+                .to_vec(),
+        )
+        .unwrap();
+        assert!(robots_txt.contains("Sitemap: http://localhost:8080/sitemap.xml"));
+
+        let sitemap = app
+            .clone()
+            .oneshot(Request::get("/sitemap.xml").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(sitemap.status(), StatusCode::OK);
+        let sitemap_xml = String::from_utf8(
+            sitemap
+                .into_body()
+                .collect()
+                .await
+                .unwrap()
+                .to_bytes()
+                .to_vec(),
+        )
+        .unwrap();
+        assert!(sitemap_xml.contains("/exams/group-4"));
+        assert!(sitemap_xml.contains("/exams/vao"));
+
+        let g4 = app
+            .clone()
+            .oneshot(Request::get("/exams/group-4").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(g4.status(), StatusCode::OK);
+        let g4_html = String::from_utf8(
+            g4.into_body().collect().await.unwrap().to_bytes().to_vec(),
+        )
+        .unwrap();
+        assert!(g4_html.contains("TNPSC Group 4 Syllabus"));
+        assert!(g4_html.contains("\"@type\":\"Course\""));
+        assert!(g4_html.contains("<link rel=\"canonical\" href=\"http://localhost:8080/exams/group-4\">"));
+
+        let missing_exam = app
+            .clone()
+            .oneshot(Request::get("/exams/unknown").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(missing_exam.status(), StatusCode::NOT_FOUND);
+
+        for (path, expected_ct) in [
+            ("/manifest.webmanifest", "application/manifest+json"),
+            ("/sw.js", "application/javascript"),
+            ("/offline.html", "text/html"),
+            ("/icon-192.png", "image/png"),
+            ("/icon-512.png", "image/png"),
+        ] {
+            let res = app
+                .clone()
+                .oneshot(Request::get(path).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(res.status(), StatusCode::OK, "path={path}");
+            let ct = res
+                .headers()
+                .get(CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("");
+            assert!(ct.contains(expected_ct), "path={path} ct={ct}");
+        }
     }
 }
