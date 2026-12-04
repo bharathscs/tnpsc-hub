@@ -4,14 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TNPSCHUB — Student Portal</title>
-<meta name="description" content="Crack TNPSC Group 1, 2, 2A, 4 and VAO with a shift-aware daily study plan, verified questions, mock tests, and progress tracking in Tamil, English or Tanglish.">
+<meta name="description" content="Crack TNPSC Group 1, 2, 2A, 4 and VAO with a shift-aware daily study plan, practice questions, mock tests, and progress tracking in Tamil, English or Tanglish.">
 <meta name="theme-color" content="#10233f">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23f5a623'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='system-ui,-apple-system,sans-serif' font-size='36' font-weight='900' fill='%2310233f'%3ET%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23f5a623'/%3E%3Cg fill='none' stroke='%2310233f' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 18h13a7 7 0 0 1 7 7v21a5 5 0 0 0-5-5H12z'/%3E%3Cpath d='M52 18H39a7 7 0 0 0-7 7v21a5 5 0 0 1 5-5h15z'/%3E%3Cpath d='m37 30 3.5 3.5 7-7'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700;800&display=swap">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="TNPSCHUB">
 <meta property="og:url" content="https://tnpschub.fly.dev/">
 <meta property="og:title" content="TNPSCHUB — Crack TNPSC with a plan that fits your day.">
-<meta property="og:description" content="Study plans for TNPSC Group 1, 2, 2A, 4 and VAO in Tamil, English or Tanglish with verified questions and mock tests.">
+<meta property="og:description" content="Study plans for TNPSC Group 1, 2, 2A, 4 and VAO in Tamil, English or Tanglish with practice questions and mock tests.">
 <meta property="og:image" content="https://tnpschub.fly.dev/og-image.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1024">
@@ -22,27 +25,28 @@
 <meta name="twitter:description" content="Group 1 · 2 · 2A · 4 · VAO | Tamil, English or Tanglish.">
 <meta name="twitter:image" content="https://tnpschub.fly.dev/og-image.png">
 <style>
-:root{--navy:#10233f;--navy2:#183456;--orange:#f5a623;--cream:#faf8f3;--paper:#fff;--ink:#18263b;--muted:#778296;--line:#e8e9eb;--soft:#f5f3ee;--green:#199b76;--red:#d95d55;--shadow:0 10px 30px rgba(16,35,63,.07)}
+:root{--navy:#10233f;--navy2:#183456;--orange:#f5a623;--accent:#8f5f1a;--cream:#faf8f3;--paper:#fff;--ink:#18263b;--muted:#5d697c;--line:#e8e9eb;--soft:#f5f3ee;--green:#137356;--red:#b82820;--shadow:0 10px 30px rgba(16,35,63,.07)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-button,input,select{font:inherit}
+body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.55 'Inter','Noto Sans Tamil',ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit}
 button{cursor:pointer}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 .hidden{display:none!important}
 .container{width:min(1180px,calc(100% - 40px));margin:auto}
 .topbar{height:74px;background:rgba(250,248,243,.94);border-bottom:1px solid var(--line);display:flex;align-items:center;position:sticky;top:0;z-index:20;backdrop-filter:blur(12px)}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:20px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:850;letter-spacing:-.5px;color:var(--navy);font-size:19px;background:none;border:0;padding:0;text-align:left}
+.brand{display:flex;align-items:center;gap:10px;font-weight:850;letter-spacing:-.5px;color:var(--navy);font-size:19px;background:none;border:0;padding:4px 0;min-height:44px;text-align:left}
 .brand-mark{width:34px;height:34px;border-radius:10px;background:var(--orange);display:grid;place-items:center;color:var(--navy);font-weight:900;flex-shrink:0}
-.navlinks{display:flex;gap:26px;color:#596477;font-size:13px}
-.navlinks a{color:inherit;text-decoration:none}
+.navlinks{display:flex;gap:26px;color:var(--muted);font-size:13px}
+.navlinks a{color:inherit;text-decoration:none;padding:8px 2px}
 .navlinks a:hover{color:var(--navy)}
 .navactions{display:flex;gap:10px;align-items:center}
-.btn{border:1px solid var(--line);background:#fff;color:var(--navy);padding:11px 17px;border-radius:9px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
-.btn:hover{border-color:#d2d6dc}
+.btn{border:1px solid var(--line);background:#fff;color:var(--navy);padding:11px 17px;min-height:44px;border-radius:9px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn:hover{border-color:#c6ccd4}
 .btn.primary{background:var(--navy);color:#fff;border-color:var(--navy);box-shadow:0 5px 12px #10233f20}
 .btn.primary:hover{background:var(--navy2)}
 .btn.orange{background:var(--orange);border-color:var(--orange);color:var(--navy)}
-.btn.small{padding:8px 12px;font-size:12px}
+.btn.small{padding:9px 13px;min-height:40px;font-size:12px}
 .btn.danger{color:var(--red);border-color:#f2d1cf}
 .btn.google{width:100%;background:#fff;border-color:#d8dce2;color:var(--ink);font-weight:700}
 .btn.google:hover{background:#fafbfd;border-color:#bfc6d1}
@@ -50,7 +54,7 @@ button{cursor:pointer}
 .btn:active{transform:translateY(1px)}
 .divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;margin:16px 0}
 .divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--line)}
-.auth-alert{padding:11px 13px;border-radius:9px;background:#fff3f2;border:1px solid #f2d1cf;color:#a83932;font-size:13px;margin:12px 0}
+.auth-alert{padding:11px 13px;border-radius:9px;background:#fff3f2;border:1px solid #f2d1cf;color:#931e18;font-size:13px;margin:12px 0}
 .otp-input{letter-spacing:8px;text-align:center;font-size:22px;font-weight:800}
 .hero{padding:76px 0 70px;background:linear-gradient(110deg,#fbf9f4,#f7f1e6)}
 .hero-grid{display:grid;grid-template-columns:1fr 1.05fr;align-items:center;gap:64px}
@@ -60,11 +64,11 @@ button{cursor:pointer}
 .about-stat .num{font-size:clamp(26px,2.4vw,32px);font-weight:850;letter-spacing:-1px;color:var(--navy);line-height:1.1;margin-bottom:6px;font-variant-numeric:tabular-nums}
 .about-stat .label{font-size:13px;font-weight:700;color:var(--ink)}
 .about-stat small{display:block;color:var(--muted);font-size:12px;margin-top:4px;line-height:1.35}
-.eyebrow{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:#bd8130;font-weight:800}
+.eyebrow{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent);font-weight:800}
 .hero h1{font-size:clamp(38px,5vw,62px);line-height:1.02;letter-spacing:-2.8px;color:var(--navy);margin:17px 0}
-.hero p{color:#667185;max-width:480px}
+.hero p{color:var(--muted);max-width:480px}
 .pills{display:flex;flex-wrap:wrap;gap:9px;margin-top:24px}
-.pill{font-size:11px;color:#657084;background:#fff;border:1px solid var(--line);border-radius:30px;padding:7px 11px;display:inline-flex;align-items:center;gap:5px}
+.pill{font-size:12px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:30px;padding:6px 12px;display:inline-flex;align-items:center;gap:5px}
 .plan-card,.card{background:#fff;border:1px solid #ece9e2;border-radius:16px;box-shadow:var(--shadow)}
 .plan-card{padding:24px;transform:rotate(.4deg)}
 .plan-head{display:flex;justify-content:space-between;align-items:center}
@@ -74,7 +78,7 @@ button{cursor:pointer}
 .plan-row.interactive:hover{background:#faf8f3}
 .ico{display:inline-block;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .feature-icon .ico{width:18px;height:18px}
-.subject-icon .ico{width:20px;height:20px;color:#b7791f}
+.subject-icon .ico{width:20px;height:20px;color:var(--accent)}
 .side-link .ico{width:16px;height:16px;opacity:.9}
 .mobile-menu .ico{width:18px;height:18px}
 .check .ico{width:13px;height:13px;stroke-width:2.5}
@@ -85,14 +89,14 @@ button{cursor:pointer}
 .section-title h2{font-size:30px;line-height:1.15;color:var(--navy);letter-spacing:-1px;margin:8px}
 .feature-grid,.exam-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .feature,.exam{padding:22px;background:#fff;border:1px solid var(--line);border-radius:13px}
-.feature-icon{width:34px;height:34px;border-radius:9px;background:#fff3df;color:#bd8130;display:grid;place-items:center;font-weight:900;margin-bottom:14px}
+.feature-icon{width:34px;height:34px;border-radius:9px;background:#fff3df;color:var(--accent);display:grid;place-items:center;font-weight:900;margin-bottom:14px}
 .exam-grid{grid-template-columns:repeat(5,1fr)}
 .exam{background:#fff;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:14px;cursor:pointer;transition:border-color .15s ease,transform .15s ease,box-shadow .15s ease;width:100%}
 .exam:hover{border-color:var(--orange);transform:translateY(-2px);box-shadow:0 8px 20px rgba(16,35,63,.07)}
-.exam-pattern{display:block;font-size:11px;font-weight:750;color:#bd8130;letter-spacing:.15px;line-height:1.35}
+.exam-pattern{display:block;font-size:12px;font-weight:750;color:var(--accent);letter-spacing:.15px;line-height:1.35}
 .exam strong{display:block;color:var(--navy);font-size:19px;margin:7px 0 5px}
 .exam-link{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--navy)}
-.exam:hover .exam-link{color:#bd8130}
+.exam:hover .exam-link{color:var(--accent)}
 .syllabus-page{padding:38px 0 72px}
 .stage-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:18px}
 .stage-card{padding:19px;background:#faf8f3;border:1px solid var(--line);border-radius:12px}
@@ -100,11 +104,12 @@ button{cursor:pointer}
 .cta{background:var(--navy);color:#fff;border-radius:18px;padding:38px;text-align:center}
 .cta h2{margin:0 0 8px}
 .footer{padding:35px 0;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
+.footer a{color:var(--navy);text-decoration:underline;text-underline-offset:3px}
 .app-shell{display:grid;grid-template-columns:230px 1fr;min-height:calc(100vh - 74px)}
-.sidebar{background:var(--navy);color:#fff;padding:26px 16px;display:flex;flex-direction:column;gap:8px}
-.side-brand{color:#fff;margin:0 10px 25px}
-.side-label{font-size:9px;letter-spacing:1.4px;color:#9eabc0;margin:18px 10px 7px}
-.side-link{border:0;background:transparent;color:#cbd4e1;text-align:left;padding:11px 12px;border-radius:9px;display:flex;gap:12px;align-items:center;font-size:13px;width:100%}
+.sidebar{background:var(--navy);color:#fff;padding:26px 16px;display:flex;flex-direction:column;gap:6px}
+.side-brand{color:#fff;margin:0 10px 22px}
+.side-label{font-size:12px;letter-spacing:1.2px;color:#b8c3d4;margin:14px 10px 7px;font-weight:700}
+.side-link{border:0;background:transparent;color:#dde4ee;text-align:left;padding:11px 12px;min-height:44px;border-radius:9px;display:flex;gap:12px;align-items:center;font-size:13px;width:100%}
 .side-link.active,.side-link:hover{background:#ffffff16;color:#fff}
 .side-link.active{box-shadow:inset 3px 0 var(--orange)}
 .side-bottom{margin-top:auto;border-top:1px solid #ffffff20;padding-top:15px}
@@ -124,7 +129,7 @@ button{cursor:pointer}
 .progress span{display:block;height:100%;background:var(--orange);border-radius:20px;transition:width .25s ease}
 .subject-grid{grid-template-columns:repeat(2,1fr)}
 .subject{display:flex;align-items:center;gap:14px;padding:17px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left;width:100%;color:var(--ink)}
-.subject:hover,.topic:hover{border-color:#d5a14d;background:#fffdf8}
+.subject:hover,.topic:hover{border-color:var(--accent);background:#fffdf8}
 .subject-icon{width:44px;height:44px;display:grid;place-items:center;background:#fff2dc;border-radius:12px;font-size:20px;flex-shrink:0}
 .subject strong{display:block;color:var(--navy)}
 .subject small{color:var(--muted)}
@@ -137,36 +142,42 @@ button{cursor:pointer}
 .mode:hover{border-color:var(--orange)}
 .question-card{max-width:850px;margin:auto}
 .question-meta{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;margin-bottom:14px;gap:12px;flex-wrap:wrap}
-.timer-pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:#fff2dc;color:#9b6414}
+.timer-pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:#fff2dc;color:var(--accent)}
 .timer-pill.low{background:#fdecea;color:var(--red)}
 .question{font-size:21px;font-weight:750;color:var(--navy);line-height:1.4;margin:20px 0}
 .options{display:grid;gap:10px}
-.option{padding:15px;border:1px solid var(--line);background:#fff;border-radius:10px;text-align:left;color:var(--ink);width:100%}
+.option{padding:15px;min-height:44px;border:1px solid var(--line);background:#fff;border-radius:10px;text-align:left;color:var(--ink);width:100%}
 .option:hover:not(:disabled){border-color:#c6ccd4;background:#fafbfd}
 .option:disabled{cursor:default}
 .option.selected{border:2px solid var(--navy);background:#f5f8fc}
 .option.correct{border-color:var(--green);background:#effaf5}
 .option.wrong{border-color:var(--red);background:#fff3f2}
 .q-actions{display:flex;justify-content:space-between;gap:10px;margin-top:22px;flex-wrap:wrap}
-.notice{padding:14px;border-radius:10px;background:#f0f7f4;color:#28785f;margin-top:15px;font-size:14px}
-.notice.warn{background:#fff3f2;color:#a83932}
+.notice{padding:14px;border-radius:10px;background:#f0f7f4;color:var(--green);margin-top:15px;font-size:14px}
+.notice.warn{background:#fff3f2;color:#931e18}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
-.tab{border:1px solid var(--line);background:#fff;padding:9px 14px;border-radius:30px;color:#596477;font-size:12px}
+.tab{border:1px solid var(--line);background:#fff;padding:10px 15px;min-height:44px;border-radius:30px;color:var(--muted);font-size:12px;font-weight:600}
 .tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
 .bar-row{display:grid;grid-template-columns:minmax(150px,240px) 1fr 45px;gap:12px;align-items:center;margin:15px 0;font-size:12px}
 .calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
-.day{padding:9px 0;text-align:center;border-radius:7px;background:#f3f5f5;font-size:11px}
-.day.done{background:#e4f4ec;color:#16815f}
-.day.today{background:#fff0d6;color:#9b6414;font-weight:800}
+.day{padding:9px 0;text-align:center;border-radius:7px;background:#f3f5f5;font-size:12px}
+.day.done{background:#e4f4ec;color:var(--green)}
+.day.today{background:#fff0d6;color:var(--accent);font-weight:800}
 .form-wrap{max-width:520px;margin:40px auto;padding:32px}
 .field{display:grid;gap:6px;margin:15px 0}
 .field label{font-size:12px;font-weight:700;color:var(--navy)}
-.field input,.field select{width:100%;padding:13px;border:1px solid var(--line);border-radius:9px;background:#fff}
+.field input,.field select,.field textarea{width:100%;padding:12px 13px;min-height:44px;border:1px solid var(--line);border-radius:9px;background:#fff}
 .toast{position:fixed;bottom:20px;right:20px;background:var(--navy);color:#fff;padding:12px 18px;border-radius:10px;box-shadow:var(--shadow);z-index:99;max-width:calc(100% - 40px)}
 .mobile-menu{display:none}
+.more-backdrop{position:fixed;inset:0;background:rgba(16,35,63,.45);z-index:45}
+.more-sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;padding:18px 16px 24px;box-shadow:0 -12px 32px rgba(16,35,63,.16);z-index:50;max-height:82vh;overflow-y:auto}
+.more-item{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;min-height:48px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font-weight:600;margin-top:8px;text-align:left}
+.more-item:hover{background:#faf8f3;border-color:#c6ccd4}
+.more-item.danger{color:var(--red);border-color:#f2d1cf}
 .review-item{padding:14px;border:1px solid var(--line);border-radius:10px;text-align:left;margin-top:10px;background:#faf9f6}
 .note-item{padding:15px;border:1px solid var(--line);border-radius:11px;background:#fff;margin-bottom:10px}
 .syl-item{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 @media(max-width:900px){
   .hero-grid,.about-grid{grid-template-columns:1fr;gap:30px}
   .exam-grid{grid-template-columns:repeat(3,1fr)}
@@ -174,8 +185,8 @@ button{cursor:pointer}
   .app-shell{grid-template-columns:1fr}
   .sidebar{display:none}
   .main{padding:24px 18px 92px}
-  .mobile-menu{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);justify-content:space-around;padding:8px 2px;z-index:30}
-  .mobile-menu button{border:0;background:none;color:#647084;font-size:10px;display:grid;justify-items:center;gap:2px;padding:4px 2px;min-width:0}
+  .mobile-menu{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);justify-content:space-around;padding:6px 4px;z-index:30}
+  .mobile-menu button{border:0;background:none;color:var(--muted);font-size:12px;display:grid;justify-items:center;align-content:center;gap:3px;padding:6px 4px;min-width:56px;min-height:48px}
   .mobile-menu button.active{color:var(--navy);font-weight:800}
   .stats{grid-template-columns:repeat(2,1fr)}
   .dash-grid{grid-template-columns:1fr}
@@ -183,7 +194,7 @@ button{cursor:pointer}
 }
 @media(max-width:600px){
   .container{width:calc(100% - 28px)}
-  .topbar{height:62px}
+  .topbar{height:64px}
   .hero{padding:48px 0}
   .hero h1{letter-spacing:-1.7px}
   .feature-grid,.exam-grid{grid-template-columns:1fr 1fr}
@@ -197,16 +208,18 @@ button{cursor:pointer}
   .card{padding:16px}
   .question{font-size:18px}
   .form-wrap{margin:20px auto;padding:22px}
+  .field input,.field select,.field textarea{font-size:16px;min-height:46px}
+  .btn,.tab,.option,.topic,.subject,.exam{min-height:44px}
   .cta{padding:27px 18px}
   .bar-row{grid-template-columns:130px 1fr 40px}
-  .toast{bottom:78px;right:14px}
+  .toast{bottom:84px;right:14px}
 }
 </style>
 </head>
 <body>
 <header class="topbar">
   <div class="container nav">
-    <button class="brand" type="button" onclick="brandClick()"><span class="brand-mark">T</span> TNPSC<span style="color:#d58c19">HUB</span></button>
+    <button class="brand" type="button" onclick="brandClick()"><span class="brand-mark" data-ico="brand-book" data-size="19"></span> TNPSC<span style="color:var(--accent)">HUB</span></button>
     <nav class="navlinks" id="topNavLinks">
       <a href="#about" onclick="goLandingSection(event,'about')">About</a>
       <a href="#features" onclick="goLandingSection(event,'features')">Features</a>
@@ -241,11 +254,11 @@ button{cursor:pointer}
           <div><div class="eyebrow">Sample daily plan</div><strong style="color:var(--navy)">Group 2 · Evening</strong></div>
           <strong>1 hr</strong>
         </div>
-        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin:18px 0 7px"><span>2 of 3 done</span><b>67%</b></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:18px 0 7px"><span>2 of 3 done</span><b>67%</b></div>
         <div class="progress"><span style="width:67%"></span></div>
-        <div class="plan-row"><span class="check" data-ico="check" data-size="13"></span><div><b>குடிமையியல் (Civics): Fundamental Rights</b><div class="muted" style="font-size:11px">20 min · Completed</div></div></div>
-        <div class="plan-row"><span class="check" style="background:#fff1d9;color:#b7791f">•</span><div><b>TNPSC இலக்கணம் (10 Yr PYQ)</b><div class="muted" style="font-size:11px">25 min · In progress</div></div></div>
-        <div class="plan-row"><span class="check" style="background:#f1f2f3;color:#8b95a3">3</span><div><b>பொருளாதாரம் (Economics): RBI & GST</b><div class="muted" style="font-size:11px">15 min · Up next</div></div></div>
+        <div class="plan-row"><span class="check" data-ico="check" data-size="13"></span><div><b>குடிமையியல் (Civics): Fundamental Rights</b><div class="muted" style="font-size:12px">20 min · Completed</div></div></div>
+        <div class="plan-row"><span class="check" style="background:#fff1d9;color:var(--accent)">•</span><div><b>TNPSC இலக்கணம் (10 Yr PYQ)</b><div class="muted" style="font-size:12px">25 min · In progress</div></div></div>
+        <div class="plan-row"><span class="check" style="background:#f1f2f3;color:var(--muted)">3</span><div><b>பொருளாதாரம் (Economics): RBI &amp; GST</b><div class="muted" style="font-size:12px">15 min · Up next</div></div></div>
       </div>
     </div>
   </div>
@@ -260,7 +273,7 @@ button{cursor:pointer}
       <div class="about-stats">
         <div class="about-stat">
           <div class="num" id="landingStatQuestions">2,263</div>
-          <div class="label">Verified Questions</div>
+          <div class="label">Practice Questions</div>
           <small id="landingStatQuestionsSub">Across 8 TNPSC subjects</small>
         </div>
         <div class="about-stat">
@@ -318,11 +331,15 @@ button{cursor:pointer}
   </section>
 
   <footer class="footer">
-    <div class="container" style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap">
-      <b>TNPSCHUB</b>
-      <span>Study plans for Tamil Nadu government exam aspirants, built around your day.</span>
-      <span><a href="#about" style="color:inherit;text-decoration:none">About</a> · <a href="#features" style="color:inherit;text-decoration:none">Features</a> · <a href="#exams" style="color:inherit;text-decoration:none">Exams</a></span>
-      <span>© 2026 TNPSCHUB</span>
+    <div class="container" style="display:grid;gap:12px">
+      <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center">
+        <b>TNPSCHUB · Built by Bharath</b>
+        <span><a href="#about" onclick="goLandingSection(event,'about')">About</a> · <a href="#features" onclick="goLandingSection(event,'features')">Features</a> · <a href="#exams" onclick="goLandingSection(event,'exams')">Exams</a> · <a href="#privacy" onclick="event.preventDefault();showLegal('privacy')">Privacy</a> · <a href="#terms" onclick="event.preventDefault();showLegal('terms')">Terms</a> · <a href="mailto:Support.tnpsc-hub@proton.me">Support</a></span>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <span>Independent study tool — not affiliated with or endorsed by TNPSC. Questions are compiled from Telegram study channels, YouTube educators, AI-assisted formatting, candidates who cleared exams, and tnpsc.gov.in.</span>
+        <span>© 2026 TNPSCHUB</span>
+      </div>
     </div>
   </footer>
 </section>
@@ -331,11 +348,15 @@ button{cursor:pointer}
   <div class="container syllabus-page" id="syllabusContent"></div>
 </section>
 
+<section id="legal" class="hidden">
+  <div class="container syllabus-page" id="legalContent"></div>
+</section>
+
 <section id="auth" class="hidden">
   <div class="container">
     <div class="form-wrap card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
-        <div class="brand"><span class="brand-mark">T</span> TNPSC<span style="color:#d58c19">HUB</span></div>
+        <div class="brand"><span class="brand-mark" data-ico="brand-book" data-size="19"></span> TNPSC<span style="color:var(--accent)">HUB</span></div>
         <button class="btn small" id="authBackBtn" type="button" onclick="showLanding()">← Back</button>
       </div>
       <div class="eyebrow" id="authStep">ACCOUNT</div>
@@ -348,6 +369,7 @@ button{cursor:pointer}
         <button class="btn primary" style="width:100%;margin-top:10px" id="authAction" type="submit">Create account →</button>
       </form>
       <p class="muted" style="text-align:center;font-size:12px;margin-top:14px" id="authSwitch"></p>
+      <p class="muted" style="text-align:center;font-size:12px;margin-top:8px">By continuing, you agree to our <a href="#terms" onclick="event.preventDefault();showLegal('terms')" style="color:var(--navy)">Terms</a> &amp; <a href="#privacy" onclick="event.preventDefault();showLegal('privacy')" style="color:var(--navy)">Privacy Policy</a>.</p>
     </div>
   </div>
 </section>
@@ -355,7 +377,7 @@ button{cursor:pointer}
 <section id="app" class="hidden">
   <div class="app-shell">
     <aside class="sidebar">
-      <div class="brand side-brand"><span class="brand-mark">T</span> TNPSC<span style="color:var(--orange)">HUB</span></div>
+      <div class="brand side-brand"><span class="brand-mark" data-ico="brand-book" data-size="19"></span> TNPSC<span style="color:var(--orange)">HUB</span></div>
       <div class="side-label">STUDENT SPACE</div>
       <button class="side-link active" type="button" data-page="home" onclick="go('home')"><span data-ico="home" data-size="16"></span>Dashboard</button>
       <button class="side-link" type="button" data-page="practice" onclick="go('practice')"><span data-ico="book-open" data-size="16"></span>Practice</button>
@@ -365,28 +387,45 @@ button{cursor:pointer}
       <button class="side-link" type="button" data-page="planner" onclick="go('planner')"><span data-ico="calendar" data-size="16"></span>Study planner</button>
       <div class="side-bottom">
         <button class="side-link" type="button" data-page="profile" onclick="go('profile')"><span data-ico="user" data-size="16"></span>My profile</button>
+        <button class="side-link" type="button" onclick="showLegal('privacy')"><span data-ico="shield" data-size="16"></span>Privacy &amp; Terms</button>
         <button class="side-link" type="button" onclick="logout()"><span data-ico="log-out" data-size="16"></span>Log out</button>
       </div>
     </aside>
     <main class="main" id="main"></main>
   </div>
-  <nav class="mobile-menu">
+  <nav class="mobile-menu" aria-label="Mobile navigation">
     <button type="button" data-page="home" onclick="go('home')"><span data-ico="home" data-size="18"></span><span>Home</span></button>
     <button type="button" data-page="practice" onclick="go('practice')"><span data-ico="book-open" data-size="18"></span><span>Practice</span></button>
     <button type="button" data-page="mock" onclick="go('mock')"><span data-ico="clipboard-check" data-size="18"></span><span>Mocks</span></button>
-    <button type="button" data-page="materials" onclick="go('materials')"><span data-ico="file-text" data-size="18"></span><span>Notes</span></button>
     <button type="button" data-page="planner" onclick="go('planner')"><span data-ico="calendar" data-size="18"></span><span>Plan</span></button>
-    <button type="button" data-page="progress" onclick="go('progress')"><span data-ico="trending-up" data-size="18"></span><span>Stats</span></button>
-    <button type="button" data-page="profile" onclick="go('profile')"><span data-ico="user" data-size="18"></span><span>Profile</span></button>
+    <button type="button" id="mobileMoreBtn" aria-expanded="false" aria-controls="moreSheet" onclick="toggleMoreSheet()"><span data-ico="more-horizontal" data-size="18"></span><span>More</span></button>
   </nav>
 </section>
+
+<div id="moreBackdrop" class="more-backdrop hidden" onclick="closeMoreSheet()"></div>
+<div id="moreSheet" class="more-sheet hidden" role="dialog" aria-modal="true" aria-label="More options">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+    <strong style="color:var(--navy);font-size:16px">More options</strong>
+    <button class="btn small" type="button" aria-label="Close more menu" onclick="closeMoreSheet()"><span data-ico="x" data-size="16"></span></button>
+  </div>
+  <button class="more-item" type="button" onclick="closeMoreSheet();go('materials')"><span style="display:inline-flex;align-items:center;gap:10px"><span data-ico="file-text" data-size="18"></span>Study materials</span><span data-ico="chevron-right" data-size="16"></span></button>
+  <button class="more-item" type="button" onclick="closeMoreSheet();go('progress')"><span style="display:inline-flex;align-items:center;gap:10px"><span data-ico="trending-up" data-size="18"></span>My progress</span><span data-ico="chevron-right" data-size="16"></span></button>
+  <button class="more-item" type="button" onclick="closeMoreSheet();go('profile')"><span style="display:inline-flex;align-items:center;gap:10px"><span data-ico="user" data-size="18"></span>My profile</span><span data-ico="chevron-right" data-size="16"></span></button>
+  <button class="more-item" type="button" onclick="closeMoreSheet();showLegal('privacy')"><span style="display:inline-flex;align-items:center;gap:10px"><span data-ico="shield" data-size="18"></span>Privacy &amp; Terms</span><span data-ico="chevron-right" data-size="16"></span></button>
+  <button class="more-item danger" type="button" onclick="closeMoreSheet();logout()"><span style="display:inline-flex;align-items:center;gap:10px"><span data-ico="log-out" data-size="18"></span>Log out</span></button>
+</div>
 
 <div id="toast" class="toast hidden"></div>
 
 <script>
 const STORAGE_KEY = 'tnpschub_state_v2';
+const LEGAL_UPDATED = '2026-12-04';
+const SUPPORT_EMAIL = 'Support.tnpsc-hub@proton.me';
 
 const ICON_PATHS = {
+  'brand-book':'<path d="M2 5h6.5a3.5 3.5 0 0 1 3.5 3.5V20a2.5 2.5 0 0 0-2.5-2.5H2z"/><path d="M22 5h-6.5A3.5 3.5 0 0 0 12 8.5V20a2.5 2.5 0 0 1 2.5-2.5H22z"/><path d="m14.5 11.5 1.8 1.8 3.2-3.3"/>',
+  'more-horizontal':'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   'book-open':'<path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/>',
   'clipboard-check':'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
@@ -550,7 +589,7 @@ function renderSyllabusPage(){
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn primary" type="button" onclick="startExamSignup('${esc(ex.id)}')">Start ${esc(ex.id)} Study Plan →</button>
-          <a class="btn" href="https://www.tnpsc.gov.in/" target="_blank" rel="noopener">Official TNPSC Portal ↗</a>
+          <a class="btn" href="https://www.tnpsc.gov.in/" target="_blank" rel="noopener">TNPSC.gov.in ↗</a>
         </div>
       </div>
       <div class="stage-grid">
@@ -568,7 +607,7 @@ function renderSyllabusPage(){
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
         <div>
           <h3 style="margin:0 0 4px">Subjects &amp; Question Bank Coverage</h3>
-          <small class="muted">Real questions loaded from your TNPSCHUB Drive dataset — sign up free to start practicing.</small>
+          <small class="muted">Compiled from Telegram, YouTube, AI tools, cleared candidates &amp; tnpsc.gov.in (not affiliated with TNPSC).</small>
         </div>
         <button class="btn small primary" type="button" onclick="startExamSignup('${esc(ex.id)}')">Practice ${esc(ex.id)} →</button>
       </div>
@@ -937,12 +976,14 @@ function showLanding(scrollSectionId = ''){
     enterApp();
     return;
   }
+  closeMoreSheet();
   clearQuizTimer();
   preferredExam = '';
   try{ sessionStorage.removeItem('tnpschub_pref_exam'); }catch(_){}
   document.getElementById('auth').classList.add('hidden');
   document.getElementById('app').classList.add('hidden');
   document.getElementById('syllabus')?.classList.add('hidden');
+  document.getElementById('legal')?.classList.add('hidden');
   document.getElementById('landing').classList.remove('hidden');
   syncTopbar();
   if(scrollSectionId){
@@ -950,6 +991,86 @@ function showLanding(scrollSectionId = ''){
     if(target) target.scrollIntoView({behavior:'smooth'});
   }
 }
+
+let activeLegalTab = 'privacy';
+
+function renderLegalPage(){
+  const box = document.getElementById('legalContent');
+  if(!box) return;
+  const isPrivacy = activeLegalTab === 'privacy';
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px">
+      <button class="btn small" type="button" onclick="state.loggedIn?enterApp():showLanding()">← Back</button>
+      <div class="tabs" style="margin:0">
+        <button class="tab ${isPrivacy?'active':''}" type="button" onclick="showLegal('privacy')">Privacy Policy</button>
+        <button class="tab ${!isPrivacy?'active':''}" type="button" onclick="showLegal('terms')">Terms of Use</button>
+      </div>
+    </div>
+    <div class="card" style="padding:28px;max-width:860px;margin:auto">
+      <div class="eyebrow">TNPSCHUB LEGAL · UPDATED ${LEGAL_UPDATED}</div>
+      <h1 style="font-size:clamp(26px,3vw,34px);letter-spacing:-1px;color:var(--navy);margin:6px 0 12px">${isPrivacy ? 'Privacy Policy' : 'Terms of Use'}</h1>
+      ${isPrivacy ? `
+        <p class="muted">Last updated: <b>${LEGAL_UPDATED}</b>. TNPSCHUB is built by Bharath as an independent preparation tool for TNPSC aspirants and is <b>not affiliated with TNPSC</b>.</p>
+        <h3>1. Data We Collect</h3>
+        <p class="muted">To save your personalised study plan and sync progress across devices, we collect only what you submit:</p>
+        <ul class="muted">
+          <li>Account details: name, email address, hashed password (Argon2id) or Google OAuth identifier, and temporary signup email verification codes (OTP).</li>
+          <li>Study preferences: target exam, qualification, current status, work timing, daily study time, and preferred language.</li>
+          <li>Learning activity: quiz/mock results, subject accuracy stats, daily study streak dates, completed topics, bookmarks, and recent practice history.</li>
+        </ul>
+        <h3>2. Sessions &amp; Local Storage</h3>
+        <p class="muted">We use a strictly necessary <code>HttpOnly</code> session cookie (<code>tnpschub_session</code>) for authentication and browser <code>localStorage</code> (<code>tnpschub_state_v2</code>) so your study progress remains accessible offline.</p>
+        <h3>3. Account Deletion &amp; Support</h3>
+        <p class="muted">You can delete your account and all server-stored progress from <b>My profile</b>, or request deletion anytime at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>
+      ` : `
+        <p class="muted">Last updated: <b>${LEGAL_UPDATED}</b>. By using TNPSCHUB, you agree to these terms.</p>
+        <h3>1. Independent Study Platform</h3>
+        <p class="muted">TNPSCHUB is built independently by Bharath. It is not affiliated with, endorsed by, or connected to TNPSC. No exam selection or result is guaranteed.</p>
+        <h3>2. Question Bank Sources</h3>
+        <p class="muted">Practice questions are compiled for educational revision from public Telegram channels, YouTube educators, AI tools, students who cleared exams, and public TNPSC papers on <a href="https://www.tnpsc.gov.in/" target="_blank" rel="noopener">tnpsc.gov.in</a>. Always confirm exam dates and notifications on tnpsc.gov.in.</p>
+        <h3>3. Fair Use &amp; Support</h3>
+        <p class="muted">Do not attempt automated scraping, brute-force logins, or abuse of OTP email delivery. Report wrong questions or contact support at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>
+      `}
+    </div>
+  `;
+}
+
+function showLegal(tab = 'privacy'){
+  activeLegalTab = tab === 'terms' ? 'terms' : 'privacy';
+  closeMoreSheet();
+  clearQuizTimer();
+  document.getElementById('landing').classList.add('hidden');
+  document.getElementById('syllabus')?.classList.add('hidden');
+  document.getElementById('auth').classList.add('hidden');
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('legal')?.classList.remove('hidden');
+  renderLegalPage();
+  syncTopbar();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function toggleMoreSheet(){
+  const sheet = document.getElementById('moreSheet');
+  if(!sheet) return;
+  if(sheet.classList.contains('hidden')) openMoreSheet();
+  else closeMoreSheet();
+}
+
+function openMoreSheet(){
+  document.getElementById('moreBackdrop')?.classList.remove('hidden');
+  document.getElementById('moreSheet')?.classList.remove('hidden');
+  document.getElementById('mobileMoreBtn')?.setAttribute('aria-expanded', 'true');
+}
+
+function closeMoreSheet(){
+  document.getElementById('moreBackdrop')?.classList.add('hidden');
+  document.getElementById('moreSheet')?.classList.add('hidden');
+  document.getElementById('mobileMoreBtn')?.setAttribute('aria-expanded', 'false');
+}
+
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape') closeMoreSheet();
+});
 
 function brandClick(){
   if(state.loggedIn){
@@ -975,6 +1096,7 @@ async function showAuth(mode, initialError = ''){
   authErrorMsg = initialError;
   document.getElementById('landing').classList.add('hidden');
   document.getElementById('syllabus')?.classList.add('hidden');
+  document.getElementById('legal')?.classList.add('hidden');
   document.getElementById('app').classList.add('hidden');
   document.getElementById('auth').classList.remove('hidden');
   renderAuthForm();
@@ -1287,8 +1409,10 @@ async function authContinue(){
 }
 
 function enterApp(message){
+  closeMoreSheet();
   document.getElementById('landing').classList.add('hidden');
   document.getElementById('syllabus')?.classList.add('hidden');
+  document.getElementById('legal')?.classList.add('hidden');
   document.getElementById('auth').classList.add('hidden');
   document.getElementById('app').classList.remove('hidden');
   syncTopbar();
@@ -1298,6 +1422,7 @@ function enterApp(message){
 }
 
 async function logout(){
+  closeMoreSheet();
   clearQuizTimer();
   clearTimeout(progressSyncTimer);
   quizSession = null;
@@ -1309,10 +1434,13 @@ async function logout(){
 }
 
 function go(p){
+  closeMoreSheet();
   if(p !== 'quiz') clearQuizTimer();
   currentPage = p;
   if(p === 'materials') materialTab = 'overview';
   document.querySelectorAll('[data-page]').forEach(x => x.classList.toggle('active', x.dataset.page === p));
+  const moreActive = p === 'materials' || p === 'progress' || p === 'profile';
+  document.getElementById('mobileMoreBtn')?.classList.toggle('active', moreActive);
   render();
   window.scrollTo({top:0});
 }
@@ -1412,7 +1540,7 @@ function home(){
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3>${lastTopic ? 'Continue your preparation' : 'Start your preparation'}</h3><span class="pill">${esc(state.user.exam)}</span></div>
         <p class="muted" style="font-size:13px">${lastTopic ? `${esc(lastTopic.subject)} · ${esc(lastTopic.topic)}` : 'No practice sessions yet — choose a subject to begin.'}</p>
         <div class="progress"><span style="width:${targetPct}%"></span></div>
-        <p class="muted" style="font-size:11px;margin:10px 0 16px">Daily target progress · ${targetPct}% completed</p>
+        <p class="muted" style="font-size:12px;margin:10px 0 16px">Daily target progress · ${targetPct}% completed</p>
         ${lastTopic
           ? `<button class="btn primary" type="button" data-subject="${esc(lastTopic.subject)}" data-topic="${esc(lastTopic.topic)}" onclick="openTopicMode(this.dataset.subject,this.dataset.topic)">Continue practice →</button>`
           : `<button class="btn primary" type="button" onclick="go('practice')">Choose a subject →</button>`
@@ -1422,8 +1550,8 @@ function home(){
         <div style="display:flex;justify-content:space-between;align-items:center"><h3>Today's study plan</h3><span class="muted" style="font-size:12px">${doneCount}/3 done</span></div>
         ${plan.map((item,i)=>`
           <div class="plan-row interactive" onclick="togglePlanItem(${i})" title="Click to toggle completion">
-            <span class="check" style="${state.planDone[i]?'':'background:#fff0d9;color:#a76d17'}">${state.planDone[i]?svgIcon('check',13):(i+1)}</span>
-            <div><b style="${state.planDone[i]?'text-decoration:line-through;color:var(--muted)':''}">${esc(item.title)}</b><div class="muted" style="font-size:11px">${esc(item.meta)} · ${state.planDone[i]?'Done':'Click to mark done'}</div></div>
+            <span class="check" style="${state.planDone[i]?'':'background:#fff0d9;color:var(--accent)'}">${state.planDone[i]?svgIcon('check',13):(i+1)}</span>
+            <div><b style="${state.planDone[i]?'text-decoration:line-through;color:var(--muted)':''}">${esc(item.title)}</b><div class="muted" style="font-size:12px">${esc(item.meta)} · ${state.planDone[i]?'Done':'Click to mark done'}</div></div>
           </div>
         `).join('')}
       </div>
@@ -1967,7 +2095,7 @@ function result(){
             </div>
             <div style="font-weight:650;margin:6px 0">${esc(q.q)}</div>
             <div class="muted" style="font-size:13px">Your mark: <b>${esc(userText)}</b> · Answer: <b style="color:var(--green)">${esc(rightText)}</b></div>
-            ${q.source ? `<div class="muted" style="font-size:11px;margin-top:4px">${esc(q.source)}</div>` : ''}
+            ${q.source ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(q.source)}</div>` : ''}
           </div>
         `;
       }).join('')}
@@ -2011,7 +2139,7 @@ function mock(){
         </div>
       `).join('')}
     </div>
-    <p class="muted" style="font-size:12px;margin-top:16px">Official full-length exam duration and syllabus follow the respective <a href="https://www.tnpsc.gov.in/" target="_blank" rel="noopener">TNPSC notification</a>.</p>
+    <p class="muted" style="font-size:12px;margin-top:16px">Full-length exam dates and patterns follow <a href="https://www.tnpsc.gov.in/" target="_blank" rel="noopener">tnpsc.gov.in</a> (not affiliated with TNPSC).</p>
   `;
 }
 
@@ -2027,7 +2155,7 @@ function mockDetail(){
     <div class="card" style="max-width:760px">
       <h3>Simulation overview</h3>
       <div class="grid stats" style="margin-top:12px">
-        <div class="card stat"><small>Preview Questions</small><div class="num">${m.simQs}</div><small>Official: ${m.officialQs}</small></div>
+        <div class="card stat"><small>Preview Questions</small><div class="num">${m.simQs}</div><small>Full paper: ${m.officialQs}</small></div>
         <div class="card stat"><small>Timer Mode</small><div class="num">45s/Q</div><small>Exam simulation</small></div>
         <div class="card stat"><small>Negative Marking</small><div class="num">None</div><small>TNPSC Prelims style</small></div>
         <div class="card stat"><small>Subjects</small><div class="num">${m.subjects.length}</div><small>${esc(m.subjects.join(', '))}</small></div>
@@ -2083,7 +2211,7 @@ function renderQaList(){
         <div style="font-weight:700;margin-bottom:6px">${esc(item.q)}</div>
         ${item.o.length === 4 ? `<div class="muted" style="font-size:13px;margin-bottom:6px">${item.o.map((opt, idx) => `${String.fromCharCode(65+idx)}) ${esc(opt)}`).join(' &nbsp;·&nbsp; ')}</div>` : ''}
         <div style="font-size:13px;color:var(--green)"><b>Answer:</b> ${esc(item.answer)}</div>
-        ${item.source ? `<div class="muted" style="font-size:11px;margin-top:4px">${esc(item.source)}</div>` : ''}
+        ${item.source ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(item.source)}</div>` : ''}
       </div>
     `).join('')}
     ${filtered.length > shown.length ? `<button class="btn" type="button" onclick="libraryLimit+=40;document.getElementById('qaList').innerHTML=renderQaList()">Show more (${filtered.length - shown.length} remaining)</button>` : ''}
@@ -2164,7 +2292,7 @@ function materials(){
       <div class="card"><div class="feature-icon">${svgIcon('bookmark',18)}</div><h3>Saved revision</h3><p class="muted">${state.bookmarks.length} bookmarked question(s) ready for review.</p><button class="btn" type="button" onclick="setMaterialTab('saved')">View saved items →</button></div>
       <div class="card"><div class="feature-icon">${svgIcon('bar-chart',18)}</div><h3>Drive dataset breakdown</h3><p class="muted">Exact question counts, playlists, and 4-option MCQ status across all 8 subjects.</p><button class="btn" type="button" onclick="setMaterialTab('dataset')">View breakdown →</button></div>
     </div>
-    <p class="muted" style="font-size:12px;margin-top:18px">Official syllabus and exam updates should always be checked against <a href="https://www.tnpsc.gov.in/" target="_blank" rel="noopener">TNPSC official website</a>.</p>
+    <p class="muted" style="font-size:12px;margin-top:18px">Not affiliated with TNPSC. Sources: Telegram study channels, YouTube educators, AI tools, cleared candidates &amp; <a href="https://www.tnpsc.gov.in/" target="_blank" rel="noopener">tnpsc.gov.in</a>.</p>
   `;
 }
 
@@ -2261,7 +2389,7 @@ function planner(){
         <h3>Today's plan (${esc(state.user.exam)})</h3>
         ${plan.map((item,i) => `
           <div class="plan-row interactive" onclick="togglePlanItem(${i})">
-            <span class="check" style="${state.planDone[i]?'':'background:#fff0d9;color:#a76d17'}">${state.planDone[i]?svgIcon('check',13):(i+1)}</span>
+            <span class="check" style="${state.planDone[i]?'':'background:#fff0d9;color:var(--accent)'}">${state.planDone[i]?svgIcon('check',13):(i+1)}</span>
             <div><b style="${state.planDone[i]?'text-decoration:line-through;color:var(--muted)':''}">${esc(item.title)}</b><div class="muted" style="font-size:12px">${esc(item.meta)}</div></div>
           </div>
         `).join('')}
@@ -2321,12 +2449,12 @@ function resetProgress(){
 
 function profile(){
   const u = state.user;
-  const authBadges = [u.hasGoogle ? 'Google Sign-In' : '', u.hasPassword ? 'Email & Password' : ''].filter(Boolean).join(' · ') || 'Verified account';
+  const authBadges = [u.hasGoogle ? 'Google Sign-In' : '', u.hasPassword ? 'Email & Password' : ''].filter(Boolean).join(' · ') || 'Active account';
   return `
     ${head('ACCOUNT','My profile','Manage your personal details and learning preferences.')}
     <div class="card" style="max-width:650px">
       <div class="field"><label for="profName">Full name</label><input id="profName" value="${esc(u.name)}"></div>
-      <div class="field"><label for="profEmail">Verified email <span class="pill" style="margin-left:6px">${esc(authBadges)}</span></label><input id="profEmail" value="${esc(u.email)}" disabled></div>
+      <div class="field"><label for="profEmail">Email address <span class="pill" style="margin-left:6px">${esc(authBadges)}</span></label><input id="profEmail" value="${esc(u.email)}" disabled></div>
       <div class="field"><label for="profExam">Target exam</label><select id="profExam">${optionsHtml(['Group 1','Group 2','Group 2A','Group 4','VAO'], u.exam)}</select></div>
       <div class="field"><label for="profLang">Preferred language</label><select id="profLang">${optionsHtml(['Tamil','English','Tanglish'], u.language)}</select></div>
       <div class="field"><label for="profTime">Daily study time</label><select id="profTime">${optionsHtml(['30 minutes','1 hour','2 hours'], u.dailyTime)}</select></div>
