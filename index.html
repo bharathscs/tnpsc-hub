@@ -369,7 +369,7 @@ button{cursor:pointer}
       <p class="muted" id="authDesc">Start your TNPSC preparation.</p>
       <div id="authError" class="auth-alert hidden"></div>
       <div id="googleAuthWrap"></div>
-      <form id="authForm">
+      <form id="authForm" novalidate>
         <div id="authFields"></div>
         <button class="btn primary" style="width:100%;margin-top:10px" id="authAction" type="submit">Create account →</button>
       </form>
@@ -2756,6 +2756,9 @@ async function confirmDeleteAccount(){
     return;
   }
   deleteBusy = true;
+  clearTimeout(progressSyncTimer);
+  markPendingSync(false);
+  clearQuizTimer();
   render();
   try{
     if(state.loggedIn && window.location.protocol !== 'file:'){
