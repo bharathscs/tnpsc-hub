@@ -236,6 +236,7 @@ button{cursor:pointer}
   </div>
 </header>
 
+<main>
 <section id="landing">
   <div class="hero">
     <div class="container hero-grid">
@@ -395,7 +396,7 @@ button{cursor:pointer}
         <button class="side-link" type="button" data-act="logout"><span data-ico="log-out" data-size="16"></span>Log out</button>
       </div>
     </aside>
-    <main class="main" id="main"></main>
+    <div class="main" id="main"></div>
   </div>
   <nav class="mobile-menu" aria-label="Mobile navigation">
     <button type="button" data-page="home" data-act="go"><span data-ico="home" data-size="18"></span><span>Home</span></button>
@@ -405,6 +406,7 @@ button{cursor:pointer}
     <button type="button" id="mobileMoreBtn" aria-expanded="false" aria-controls="moreSheet" data-act="toggle-more"><span data-ico="more-horizontal" data-size="18"></span><span>More</span></button>
   </nav>
 </section>
+</main>
 
 <div id="moreBackdrop" class="more-backdrop hidden" data-act="close-more"></div>
 <div id="moreSheet" class="more-sheet hidden" role="dialog" aria-modal="true" aria-label="More options">
@@ -2849,6 +2851,12 @@ async function initApp(){
   if(authErr){
     showAuth('login', authErr);
     toast(authErr);
+    return;
+  }
+
+  if(!authConfig.authenticated && !state.loggedIn && !authResult){
+    if(pathExam) openExamSyllabus(pathExam, false);
+    else showLanding('', false);
     return;
   }
 

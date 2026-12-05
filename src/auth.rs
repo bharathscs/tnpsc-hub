@@ -587,10 +587,12 @@ async fn load_user_and_progress(
 
 // ---------- Handlers ----------
 
-pub async fn auth_config(State(state): State<Arc<AppState>>) -> Json<Value> {
+pub async fn auth_config(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Json<Value> {
+    let authenticated = require_user_id(&headers, &state).await.is_ok();
     Json(json!({
         "googleEnabled": state.config.google_enabled(),
-        "emailOtpEnabled": state.config.email_enabled()
+        "emailOtpEnabled": state.config.email_enabled(),
+        "authenticated": authenticated
     }))
 }
 
