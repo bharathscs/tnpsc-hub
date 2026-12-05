@@ -12,7 +12,8 @@ fi
 TMPDIR=$(mktemp -d /tmp/tnpschub_live_XXXXXX)
 trap 'rm -rf "$TMPDIR"' EXIT
 
-echo "Fetching live database snapshot from Fly.io (/data/tnpschub.db)..."
+echo "Waking app instance & fetching live database (/data/tnpschub.db)..."
+curl -fsS --max-time 20 https://tnpschub.fly.dev/api/health >/dev/null || true
 fly sftp get /data/tnpschub.db "$TMPDIR/tnpschub.db" >/dev/null
 fly sftp get /data/tnpschub.db-wal "$TMPDIR/tnpschub.db-wal" >/dev/null 2>&1 || true
 fly sftp get /data/tnpschub.db-shm "$TMPDIR/tnpschub.db-shm" >/dev/null 2>&1 || true
