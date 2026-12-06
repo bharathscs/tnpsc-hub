@@ -422,7 +422,7 @@ button{cursor:pointer}
       <button class="side-link" type="button" data-page="practice" data-act="go"><span data-ico="book-open" data-size="16"></span>MCQ Practice</button>
       <button class="side-link" type="button" data-page="mock" data-act="go"><span data-ico="clipboard-check" data-size="16"></span>Mock Tests</button>
       <button class="side-link" type="button" data-page="materials" data-act="go"><span data-ico="file-text" data-size="16"></span>Study materials</button>
-      <button class="side-link" type="button" data-page="progress" data-act="go"><span data-ico="trending-up" data-size="16"></span>My Progress</button>
+      <button class="side-link hidden" type="button" data-page="progress" data-act="go" hidden><span data-ico="trending-up" data-size="16"></span>My Progress</button>
       <button class="side-link" type="button" data-page="planner" data-act="go"><span data-ico="calendar" data-size="16"></span>Study planner</button>
       <div class="side-bottom">
         <div class="side-user" id="sideUserBox">
@@ -456,7 +456,7 @@ button{cursor:pointer}
     <button class="btn small" type="button" aria-label="Close more menu" data-act="close-more"><span data-ico="x" data-size="16"></span></button>
   </div>
   <button class="more-item" type="button" data-act="go" data-page="materials" data-close-more="1"><span style="display:inline-flex;align-items:center;gap:10px"><span data-ico="file-text" data-size="18"></span>Study materials</span><span data-ico="chevron-right" data-size="16"></span></button>
-  <button class="more-item" type="button" data-act="go" data-page="progress" data-close-more="1"><span style="display:inline-flex;align-items:center;gap:10px"><span data-ico="trending-up" data-size="18"></span>My progress</span><span data-ico="chevron-right" data-size="16"></span></button>
+  <button class="more-item hidden" type="button" data-act="go" data-page="progress" data-close-more="1" hidden><span style="display:inline-flex;align-items:center;gap:10px"><span data-ico="trending-up" data-size="18"></span>My progress</span><span data-ico="chevron-right" data-size="16"></span></button>
   <button class="more-item" type="button" data-act="go" data-page="profile" data-close-more="1"><span style="display:inline-flex;align-items:center;gap:10px"><span data-ico="user" data-size="18"></span>My profile</span><span data-ico="chevron-right" data-size="16"></span></button>
   <button class="more-item" type="button" data-act="show-legal" data-tab="privacy" data-close-more="1"><span style="display:inline-flex;align-items:center;gap:10px"><span data-ico="shield" data-size="18"></span>Privacy &amp; Terms</span><span data-ico="chevron-right" data-size="16"></span></button>
   <button class="more-item danger" type="button" data-act="logout" data-close-more="1"><span style="display:inline-flex;align-items:center;gap:10px"><span data-ico="log-out" data-size="18"></span>Log out</span></button>
@@ -468,6 +468,8 @@ button{cursor:pointer}
 const STORAGE_KEY = 'tnpschub_state_v2';
 const LEGAL_UPDATED = '2026-12-04';
 const SUPPORT_EMAIL = 'Support.tnpsc-hub@proton.me';
+// Flip to true to re-enable the dedicated My Progress page in the future.
+const ENABLE_PROGRESS_PAGE = false;
 
 const ICON_PATHS = {
   'brand-book':'<path d="M2 5h6.5a3.5 3.5 0 0 1 3.5 3.5V20a2.5 2.5 0 0 0-2.5-2.5H2z"/><path d="M22 5h-6.5A3.5 3.5 0 0 0 12 8.5V20a2.5 2.5 0 0 1 2.5-2.5H22z"/><path d="m14.5 11.5 1.8 1.8 3.2-3.3"/>',
@@ -514,6 +516,10 @@ function hydrateStaticIcons(){
   document.querySelectorAll('[data-ico]').forEach(el => {
     const size = Number(el.dataset.size || 18);
     el.innerHTML = svgIcon(el.dataset.ico, size);
+  });
+  document.querySelectorAll('[data-page="progress"]').forEach(el => {
+    el.classList.toggle('hidden', !ENABLE_PROGRESS_PAGE);
+    el.hidden = !ENABLE_PROGRESS_PAGE;
   });
 }
 
@@ -1698,12 +1704,13 @@ async function logout(){
 
 function go(p){
   closeMoreSheet();
+  if(!ENABLE_PROGRESS_PAGE && p === 'progress') p = 'home';
   if(p !== 'quiz') clearQuizTimer();
   if(p !== 'profile') deleteConfirmOpen = false;
   currentPage = p;
   if(p === 'materials') materialTab = 'overview';
   document.querySelectorAll('[data-page]').forEach(x => x.classList.toggle('active', x.dataset.page === p));
-  const moreActive = p === 'materials' || p === 'progress' || p === 'profile';
+  const moreActive = p === 'materials' || (ENABLE_PROGRESS_PAGE && p === 'progress') || p === 'profile';
   document.getElementById('mobileMoreBtn')?.classList.toggle('active', moreActive);
   render();
   window.scrollTo({top:0});
@@ -1828,7 +1835,7 @@ function render(){
   else if(currentPage === 'practice') m.innerHTML = practice();
   else if(currentPage === 'mock') m.innerHTML = mock();
   else if(currentPage === 'mockDetail') m.innerHTML = mockDetail();
-  else if(currentPage === 'progress') m.innerHTML = progress();
+  else if(currentPage === 'progress') m.innerHTML = ENABLE_PROGRESS_PAGE ? progress() : home();
   else if(currentPage === 'materials') m.innerHTML = materials();
   else if(currentPage === 'planner') m.innerHTML = planner();
   else if(currentPage === 'profile') m.innerHTML = profile();
@@ -2464,7 +2471,9 @@ function result(){
       </div>
       <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:10px">
         <button class="btn primary" type="button" data-act="go" data-page="${s.isMock ? 'mock' : 'practice'}">${s.isMock ? 'Back to mock tests →' : 'Practice another set →'}</button>
-        <button class="btn" type="button" data-act="go" data-page="progress">View progress</button>
+        ${ENABLE_PROGRESS_PAGE
+          ? '<button class="btn" type="button" data-act="go" data-page="progress">View progress</button>'
+          : '<button class="btn" type="button" data-act="go" data-page="home">Back to Dashboard</button>'}
       </div>
     </div>
     <div class="card" style="margin-top:18px">

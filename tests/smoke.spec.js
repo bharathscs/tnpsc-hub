@@ -208,6 +208,7 @@ test.describe('TNPSCHUB Smoke Suite', () => {
     // Verify desktop 1280px layout too
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.locator('.sidebar')).toBeVisible();
+    await expect(page.locator('.sidebar [data-page="progress"]')).toBeHidden();
 
     // Switch back to mobile 390px and test bottom nav + More sheet
     await page.setViewportSize({ width: 390, height: 844 });
@@ -216,6 +217,7 @@ test.describe('TNPSCHUB Smoke Suite', () => {
 
     await page.locator('#mobileMoreBtn').click();
     await expect(page.locator('#moreSheet')).toBeVisible();
+    await expect(page.locator('#moreSheet [data-page="progress"]')).toBeHidden();
     await page.locator('#moreSheet').getByRole('button', { name: 'Study materials' }).click();
     await expect(page.locator('#moreSheet')).toBeHidden();
     await expect(page.locator('#main h1')).toContainText('Study materials');
@@ -251,6 +253,7 @@ test.describe('TNPSCHUB Smoke Suite', () => {
 
     // Quiz summary renders
     await expect(page.locator('#main')).toContainText('PRACTICE SUMMARY');
+    await expect(page.locator('#main [data-page="progress"]')).toHaveCount(0);
     await expect(page.locator('.review-item')).toHaveCount(10);
 
     // Home streak & completed today updated
