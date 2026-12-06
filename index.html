@@ -29,73 +29,77 @@
 <meta name="twitter:description" content="Group 1 · 2 · 2A · 4 · VAO | Tamil, English or Tanglish.">
 <meta name="twitter:image" content="https://tnpschub.fly.dev/og-image.png">
 <style>
-:root{--navy:#10233f;--navy2:#183456;--orange:#f5a623;--accent:#8f5f1a;--cream:#faf8f3;--paper:#fff;--ink:#18263b;--muted:#5d697c;--line:#e8e9eb;--soft:#f5f3ee;--green:#137356;--red:#b82820;--shadow:0 10px 30px rgba(16,35,63,.07)}
+:root{--navy:#10233f;--navy2:#183456;--orange:#f5a623;--accent:#8f5f1a;--cream:#faf8f3;--paper:#fffcf6;--ink:#18263b;--muted:#5d697c;--line:#e5ded0;--soft:#f3eee3;--sand:#fef5e4;--green:#137356;--green-bg:#edf8f2;--red:#b82820;--red-bg:#fdf1f0;--shadow:0 6px 22px rgba(16,35,63,.06)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.55 'Inter','Noto Sans Tamil',ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.55 'Inter','Noto Sans Tamil',ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 .hidden{display:none!important}
 .container{width:min(1180px,calc(100% - 40px));margin:auto}
-.topbar{height:74px;background:rgba(250,248,243,.94);border-bottom:1px solid var(--line);display:flex;align-items:center;position:sticky;top:0;z-index:20;backdrop-filter:blur(12px)}
+.topbar{height:74px;background:rgba(250,248,243,.95);border-bottom:1px solid var(--line);display:flex;align-items:center;position:sticky;top:0;z-index:20;backdrop-filter:blur(12px)}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:20px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:850;letter-spacing:-.5px;color:var(--navy);font-size:19px;background:none;border:0;padding:4px 0;min-height:44px;text-align:left}
 .brand-mark{width:34px;height:34px;border-radius:10px;background:var(--orange);display:grid;place-items:center;color:var(--navy);font-weight:900;flex-shrink:0}
 .navlinks{display:flex;gap:26px;color:var(--muted);font-size:13px}
 .navlinks a{color:inherit;text-decoration:none;padding:8px 2px}
 .navlinks a:hover{color:var(--navy)}
-.navactions{display:flex;gap:10px;align-items:center}
-.btn{border:1px solid var(--line);background:#fff;color:var(--navy);padding:11px 17px;min-height:44px;border-radius:9px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
-.btn:hover{border-color:#c6ccd4}
-.btn.primary{background:var(--navy);color:#fff;border-color:var(--navy);box-shadow:0 5px 12px #10233f20}
+.navactions{display:flex;gap:8px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--paper);color:var(--navy);padding:11px 17px;min-height:44px;border-radius:10px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;white-space:nowrap;transition:border-color .15s ease,background-color .15s ease,transform .08s ease}
+.btn:hover{border-color:#c9bfa9;background:#fff}
+.btn.primary{background:var(--navy);color:#fff;border-color:var(--navy);box-shadow:0 4px 12px rgba(16,35,63,.16)}
 .btn.primary:hover{background:var(--navy2)}
-.btn.orange{background:var(--orange);border-color:var(--orange);color:var(--navy)}
+.btn.orange{background:var(--orange);border-color:var(--orange);color:var(--navy);font-weight:800}
+.btn.orange:hover{background:#f7b340}
 .btn.small{padding:9px 13px;min-height:40px;font-size:12px}
-.btn.danger{color:var(--red);border-color:#f2d1cf}
-.btn.google{width:100%;background:#fff;border-color:#d8dce2;color:var(--ink);font-weight:700}
-.btn.google:hover{background:#fafbfd;border-color:#bfc6d1}
+.btn.danger{color:var(--red);border-color:#f0c6c3;background:#fff}
+.btn.danger:hover{background:var(--red-bg)}
+.btn.google{width:100%;background:#fff;border-color:#d8d0c0;color:var(--ink);font-weight:700;min-height:48px}
+.btn.google:hover{background:#faf6ee;border-color:#bcae94}
 .btn:disabled{opacity:.65;cursor:not-allowed}
 .btn:active{transform:translateY(1px)}
 .divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;margin:16px 0}
 .divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--line)}
-.auth-alert{padding:11px 13px;border-radius:9px;background:#fff3f2;border:1px solid #f2d1cf;color:#931e18;font-size:13px;margin:12px 0}
+.auth-alert{padding:12px 14px;border-radius:10px;background:var(--red-bg);border:1px solid #f0c6c3;color:var(--red);font-size:13px;font-weight:600;margin:12px 0}
 .otp-input{letter-spacing:8px;text-align:center;font-size:22px;font-weight:800}
-.hero{padding:76px 0 70px;background:linear-gradient(110deg,#fbf9f4,#f7f1e6)}
+.hero{padding:76px 0 70px;background:linear-gradient(110deg,#fbf9f4,#f6efe2)}
 .hero-grid{display:grid;grid-template-columns:1fr 1.05fr;align-items:center;gap:64px}
 .about-grid{display:grid;grid-template-columns:1fr 1.15fr;gap:40px;align-items:center}
 .about-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.about-stat{padding:22px 20px;background:#fff;border:1px solid var(--line);border-radius:14px;border-top:3px solid var(--orange);box-shadow:0 4px 16px rgba(16,35,63,.04)}
+.about-stat{padding:22px 20px;background:var(--paper);border:1px solid var(--line);border-radius:14px;border-top:3px solid var(--orange);box-shadow:0 4px 16px rgba(16,35,63,.04)}
 .about-stat .num{font-size:clamp(26px,2.4vw,32px);font-weight:850;letter-spacing:-1px;color:var(--navy);line-height:1.1;margin-bottom:6px;font-variant-numeric:tabular-nums}
 .about-stat .label{font-size:13px;font-weight:700;color:var(--ink)}
 .about-stat small{display:block;color:var(--muted);font-size:12px;margin-top:4px;line-height:1.35}
-.eyebrow{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent);font-weight:800}
+.eyebrow{font-size:12px;letter-spacing:1.1px;text-transform:uppercase;color:var(--accent);font-weight:800}
 .hero h1{font-size:clamp(38px,5vw,62px);line-height:1.02;letter-spacing:-2.8px;color:var(--navy);margin:17px 0}
 .hero p{color:var(--muted);max-width:480px}
 .pills{display:flex;flex-wrap:wrap;gap:9px;margin-top:24px}
-.pill{font-size:12px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:30px;padding:6px 12px;display:inline-flex;align-items:center;gap:5px}
-.plan-card,.card{background:#fff;border:1px solid #ece9e2;border-radius:16px;box-shadow:var(--shadow)}
+.pill{font-size:12px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:30px;padding:5px 12px;display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.pill.warm{background:var(--sand);border-color:#eed9ad;color:var(--accent)}
+.pill.good{background:var(--green-bg);border-color:#bfe2cf;color:var(--green)}
+.plan-card,.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
 .plan-card{padding:24px;transform:rotate(.4deg)}
 .plan-head{display:flex;justify-content:space-between;align-items:center}
-.plan-row{display:flex;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid #f0efec}
+.plan-row{display:flex;gap:13px;align-items:flex-start;padding:13px 10px;border-bottom:1px solid #efe9dc}
 .plan-row:last-child{border:0}
-.plan-row.interactive{cursor:pointer;border-radius:10px;padding:12px 8px;margin:0 -8px}
-.plan-row.interactive:hover{background:#faf8f3}
+.plan-row.interactive{cursor:pointer;border-radius:11px;margin:2px -10px;transition:background-color .15s ease}
+.plan-row.interactive:hover{background:#f7f2e7}
 .ico{display:inline-block;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .feature-icon .ico{width:18px;height:18px}
-.subject-icon .ico{width:20px;height:20px;color:var(--accent)}
-.side-link .ico{width:16px;height:16px;opacity:.9}
-.mobile-menu .ico{width:18px;height:18px}
+.subject-icon .ico{width:20px;height:20px}
+.side-link .ico{width:17px;height:17px;opacity:.92}
+.mobile-menu .ico{width:19px;height:19px}
 .check .ico{width:13px;height:13px;stroke-width:2.5}
-.check{width:25px;height:25px;border-radius:50%;background:#e8f5ef;color:var(--green);display:grid;place-items:center;font-weight:900;flex-shrink:0;font-size:12px}
+.check{width:27px;height:27px;border-radius:50%;background:var(--green-bg);color:var(--green);display:grid;place-items:center;font-weight:800;flex-shrink:0;font-size:12px;margin-top:2px}
 .section{padding:66px 0}
-.section.alt{background:#f6f3ed}
+.section.alt{background:#f4efe4}
 .section-title{text-align:center;max-width:650px;margin:0 auto 34px}
 .section-title h2{font-size:30px;line-height:1.15;color:var(--navy);letter-spacing:-1px;margin:8px}
 .feature-grid,.exam-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.feature,.exam{padding:22px;background:#fff;border:1px solid var(--line);border-radius:13px}
-.feature-icon{width:34px;height:34px;border-radius:9px;background:#fff3df;color:var(--accent);display:grid;place-items:center;font-weight:900;margin-bottom:14px}
+.feature,.exam{padding:22px;background:var(--paper);border:1px solid var(--line);border-radius:13px}
+.feature-icon{width:36px;height:36px;border-radius:10px;background:var(--sand);color:var(--accent);display:grid;place-items:center;font-weight:900;margin-bottom:14px}
 .exam-grid{grid-template-columns:repeat(5,1fr)}
-.exam{background:#fff;text-align:left;text-decoration:none;color:inherit;display:flex;flex-direction:column;justify-content:space-between;gap:14px;cursor:pointer;transition:border-color .15s ease,transform .15s ease,box-shadow .15s ease;width:100%}
+.exam{background:var(--paper);text-align:left;text-decoration:none;color:inherit;display:flex;flex-direction:column;justify-content:space-between;gap:14px;cursor:pointer;transition:border-color .15s ease,transform .15s ease,box-shadow .15s ease;width:100%}
 .exam:hover{border-color:var(--orange);transform:translateY(-2px);box-shadow:0 8px 20px rgba(16,35,63,.07)}
 .exam-pattern{display:block;font-size:12px;font-weight:750;color:var(--accent);letter-spacing:.15px;line-height:1.35}
 .exam strong{display:block;color:var(--navy);font-size:19px;margin:7px 0 5px}
@@ -103,102 +107,128 @@ button{cursor:pointer}
 .exam:hover .exam-link{color:var(--accent)}
 .syllabus-page{padding:38px 0 72px}
 .stage-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:18px}
-.stage-card{padding:19px;background:#faf8f3;border:1px solid var(--line);border-radius:12px}
+.stage-card{padding:19px;background:var(--cream);border:1px solid var(--line);border-radius:12px}
 .stage-card h4{margin:6px 0 8px;color:var(--navy);font-size:16px}
 .cta{background:var(--navy);color:#fff;border-radius:18px;padding:38px;text-align:center}
 .cta h2{margin:0 0 8px}
 .footer{padding:35px 0;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
 .footer a{color:var(--navy);text-decoration:underline;text-underline-offset:3px}
-.app-shell{display:grid;grid-template-columns:230px 1fr;min-height:calc(100vh - 74px)}
-.sidebar{background:var(--navy);color:#fff;padding:26px 16px;display:flex;flex-direction:column;gap:6px}
-.side-brand{color:#fff;margin:0 10px 22px}
-.side-label{font-size:12px;letter-spacing:1.2px;color:#b8c3d4;margin:14px 10px 7px;font-weight:700}
-.side-link{border:0;background:transparent;color:#dde4ee;text-align:left;padding:11px 12px;min-height:44px;border-radius:9px;display:flex;gap:12px;align-items:center;font-size:13px;width:100%}
-.side-link.active,.side-link:hover{background:#ffffff16;color:#fff}
-.side-link.active{box-shadow:inset 3px 0 var(--orange)}
-.side-bottom{margin-top:auto;border-top:1px solid #ffffff20;padding-top:15px}
-.main{padding:32px clamp(18px,4vw,48px);max-width:1500px;width:100%;margin:0 auto}
-.page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:26px}
-.page-head h1{font-size:29px;letter-spacing:-1px;color:var(--navy);margin:3px 0}
+.app-shell{display:grid;grid-template-columns:245px 1fr;min-height:calc(100vh - 74px)}
+.sidebar{background:var(--navy);color:#fff;padding:18px 14px;display:flex;flex-direction:column;gap:3px;border-right:1px solid rgba(255,255,255,.08)}
+.side-brand{color:#fff;margin:0 10px 10px}
+.side-label{font-size:12px;letter-spacing:1px;color:#cbd5e1;margin:8px 10px 4px;font-weight:700}
+.side-link{border:0;background:transparent;color:#e2e8f0;text-align:left;padding:9px 12px;min-height:40px;border-radius:10px;display:flex;gap:11px;align-items:center;font-size:14px;font-weight:500;width:100%;transition:background-color .15s ease,color .15s ease}
+.side-link:hover{background:rgba(255,255,255,.09);color:#fff}
+.side-link.active{background:rgba(245,166,35,.18);color:#ffe09e;font-weight:700;box-shadow:inset 3px 0 var(--orange)}
+.side-bottom{margin-top:auto;border-top:1px solid rgba(255,255,255,.15);padding-top:10px;display:grid;gap:3px}
+.side-user{display:flex;align-items:center;gap:10px;padding:9px 10px;margin-bottom:4px;border-radius:11px;background:rgba(255,255,255,.08)}
+.side-avatar{width:34px;height:34px;border-radius:50%;background:var(--orange);color:var(--navy);font-weight:850;display:grid;place-items:center;font-size:14px;flex-shrink:0}
+.main{padding:28px clamp(18px,4vw,44px);max-width:1280px;width:100%;margin:0 auto}
+.page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px}
+.page-head h1{font-size:clamp(24px,2.8vw,30px);letter-spacing:-.8px;color:var(--navy);margin:3px 0}
 .muted{color:var(--muted)}
-.grid{display:grid;gap:17px}
+.grid{display:grid;gap:16px}
+.dash-hero{background:var(--navy);color:#faf8f3;border-radius:18px;padding:26px;display:grid;grid-template-columns:1.35fr .85fr;gap:24px;align-items:center;margin-bottom:18px;border-bottom:4px solid var(--orange);box-shadow:0 10px 28px rgba(16,35,63,.14)}
+.dash-hero h1{margin:6px 0 8px;font-size:clamp(24px,3vw,32px);letter-spacing:-.8px;color:#fff}
+.dash-hero-sub{color:#dbe3ee;font-size:14px;margin:0 0 18px;max-width:520px}
+.dash-hero-box{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:18px}
+.dash-hero-box .progress{background:rgba(255,255,255,.18);height:10px}
 .stats{grid-template-columns:repeat(4,1fr);margin-bottom:20px}
-.stat{padding:19px}
-.stat .num{font-size:27px;font-weight:800;color:var(--navy);letter-spacing:-1px}
-.stat small{color:var(--muted)}
+.stats-3{grid-template-columns:repeat(3,1fr);margin-bottom:18px}
+.stat{padding:18px}
+.stats-3 .stat{display:flex;align-items:center;gap:14px}
+.stat-ico{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;flex-shrink:0}
+.stat .num{font-size:25px;font-weight:850;color:var(--navy);letter-spacing:-.6px;line-height:1.15}
+.stat small{color:var(--muted);display:block;font-size:12px}
 .dash-grid{grid-template-columns:1.35fr .85fr}
 .card{padding:21px}
-.card h3{margin:0 0 14px;color:var(--navy);font-size:16px}
-.progress{height:8px;background:#edf0f2;border-radius:20px;overflow:hidden}
+.card h3{margin:0 0 12px;color:var(--navy);font-size:16px}
+.focus-card{background:var(--sand);border-color:#edd3a0}
+.progress{height:9px;background:var(--soft);border-radius:20px;overflow:hidden}
 .progress span{display:block;height:100%;background:var(--orange);border-radius:20px;transition:width .25s ease}
 .subject-grid{grid-template-columns:repeat(2,1fr)}
-.subject{display:flex;align-items:center;gap:14px;padding:17px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left;width:100%;color:var(--ink)}
-.subject:hover,.topic:hover{border-color:var(--accent);background:#fffdf8}
-.subject-icon{width:44px;height:44px;display:grid;place-items:center;background:#fff2dc;border-radius:12px;font-size:20px;flex-shrink:0}
-.subject strong{display:block;color:var(--navy)}
-.subject small{color:var(--muted)}
+.subject{display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--line);border-radius:13px;background:var(--paper);text-align:left;width:100%;color:var(--ink);transition:border-color .15s ease,background-color .15s ease,transform .12s ease}
+.subject:hover,.topic:hover{border-color:var(--orange);background:#fffdf7;transform:translateY(-1px)}
+.subject-icon{width:46px;height:46px;display:grid;place-items:center;background:var(--sand);color:var(--accent);border-radius:12px;font-size:20px;flex-shrink:0}
+.subject strong{display:block;color:var(--navy);font-size:15px}
+.subject small{color:var(--muted);font-size:12px}
 .subject>span:last-child{margin-left:auto;color:var(--muted);font-size:18px}
 .topic-list{display:grid;gap:10px}
-.topic{display:flex;justify-content:space-between;align-items:center;padding:15px;border:1px solid var(--line);background:#fff;border-radius:11px;text-align:left;color:var(--ink);width:100%}
+.topic{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 16px;border:1px solid var(--line);background:var(--paper);border-radius:12px;text-align:left;color:var(--ink);width:100%;transition:border-color .15s ease}
 .mode-grid{grid-template-columns:repeat(2,1fr)}
-.mode{padding:20px;border:1px solid var(--line);background:#fff;border-radius:12px;text-align:left;width:100%;color:var(--ink)}
-.mode strong{display:block;color:var(--navy);margin:7px 0}
-.mode:hover{border-color:var(--orange)}
-.question-card{max-width:850px;margin:auto}
-.question-meta{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;margin-bottom:14px;gap:12px;flex-wrap:wrap}
-.timer-pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:#fff2dc;color:var(--accent)}
-.timer-pill.low{background:#fdecea;color:var(--red)}
-.question{font-size:21px;font-weight:750;color:var(--navy);line-height:1.4;margin:20px 0}
-.options{display:grid;gap:10px}
-.option{padding:15px;min-height:44px;border:1px solid var(--line);background:#fff;border-radius:10px;text-align:left;color:var(--ink);width:100%}
-.option:hover:not(:disabled){border-color:#c6ccd4;background:#fafbfd}
+.mode{padding:20px;border:1px solid var(--line);background:var(--paper);border-radius:13px;text-align:left;width:100%;color:var(--ink);transition:border-color .15s ease,transform .12s ease}
+.mode strong{display:block;color:var(--navy);margin:7px 0;font-size:16px}
+.mode:hover{border-color:var(--orange);transform:translateY(-1px)}
+.question-card{max-width:780px;margin:auto}
+.quiz-booklet{padding:26px;border-top:4px solid var(--navy)}
+.question-meta{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;margin-bottom:14px;gap:10px;flex-wrap:wrap}
+.timer-pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:var(--sand);color:var(--accent)}
+.timer-pill.low{background:var(--red-bg);color:var(--red)}
+.question{font-size:clamp(18px,2vw,21px);font-weight:750;color:var(--navy);line-height:1.55;margin:18px 0 20px}
+.options{display:grid;gap:11px}
+.option{display:flex;align-items:center;gap:13px;padding:13px 15px;min-height:52px;border:1.5px solid var(--line);background:#fff;border-radius:12px;text-align:left;color:var(--ink);width:100%;line-height:1.45;transition:border-color .15s ease,background-color .15s ease}
+.option:hover:not(:disabled){border-color:var(--accent);background:#fffcf4}
 .option:disabled{cursor:default}
-.option.selected{border:2px solid var(--navy);background:#f5f8fc}
-.option.correct{border-color:var(--green);background:#effaf5}
-.option.wrong{border-color:var(--red);background:#fff3f2}
-.q-actions{display:flex;justify-content:space-between;gap:10px;margin-top:22px;flex-wrap:wrap}
-.notice{padding:14px;border-radius:10px;background:#f0f7f4;color:var(--green);margin-top:15px;font-size:14px}
-.notice.warn{background:#fff3f2;color:#931e18}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
-.tab{border:1px solid var(--line);background:#fff;padding:10px 15px;min-height:44px;border-radius:30px;color:var(--muted);font-size:12px;font-weight:600}
+.opt-key{width:32px;height:32px;border-radius:50%;background:var(--soft);color:var(--navy);font-weight:800;font-size:13px;display:grid;place-items:center;flex-shrink:0}
+.option.selected{border-color:var(--navy);background:#f3f6fb}
+.option.selected .opt-key{background:var(--navy);color:#fff}
+.option.correct{border-color:var(--green);background:var(--green-bg)}
+.option.correct .opt-key{background:var(--green);color:#fff}
+.option.wrong{border-color:var(--red);background:var(--red-bg)}
+.option.wrong .opt-key{background:var(--red);color:#fff}
+.q-actions{display:flex;justify-content:space-between;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.notice{padding:15px;border-radius:11px;background:var(--green-bg);border:1px solid #bfe2cf;color:var(--green);margin-top:16px;font-size:14px}
+.notice.warn{background:var(--red-bg);border-color:#f0c6c3;color:var(--red)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.tab{border:1px solid var(--line);background:var(--paper);padding:10px 15px;min-height:44px;border-radius:30px;color:var(--muted);font-size:13px;font-weight:600}
 .tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
 .bar-row{display:grid;grid-template-columns:minmax(150px,240px) 1fr 45px;gap:12px;align-items:center;margin:15px 0;font-size:12px}
 .calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
-.day{padding:9px 0;text-align:center;border-radius:7px;background:#f3f5f5;font-size:12px}
-.day.done{background:#e4f4ec;color:var(--green)}
-.day.today{background:#fff0d6;color:var(--accent);font-weight:800}
-.form-wrap{max-width:520px;margin:40px auto;padding:32px}
-.field{display:grid;gap:6px;margin:15px 0}
-.field label{font-size:12px;font-weight:700;color:var(--navy)}
-.field input,.field select,.field textarea{width:100%;padding:12px 13px;min-height:44px;border:1px solid var(--line);border-radius:9px;background:#fff}
+.day{padding:9px 0;text-align:center;border-radius:7px;background:var(--soft);font-size:12px}
+.day.done{background:var(--green-bg);color:var(--green);font-weight:700}
+.day.today{background:var(--sand);color:var(--accent);font-weight:800}
+.auth-wrap{max-width:490px;margin:34px auto;overflow:hidden;border-top:4px solid var(--orange);padding:26px 28px}
+.auth-steps{display:flex;gap:6px;margin:10px 0 14px;flex-wrap:wrap}
+.auth-step-pill{font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:var(--soft);color:var(--muted)}
+.auth-step-pill.active{background:var(--sand);color:var(--accent)}
+.auth-step-pill.done{background:var(--green-bg);color:var(--green)}
+.field{display:grid;gap:6px;margin:14px 0}
+.field label{font-size:13px;font-weight:700;color:var(--navy)}
+.field input,.field select,.field textarea{width:100%;padding:12px 13px;min-height:48px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.field input:focus,.field select:focus{border-color:var(--navy)}
 .toast{position:fixed;bottom:20px;right:20px;background:var(--navy);color:#fff;padding:12px 18px;border-radius:10px;box-shadow:var(--shadow);z-index:99;max-width:calc(100% - 40px)}
 .mobile-menu{display:none}
 .more-backdrop{position:fixed;inset:0;background:rgba(16,35,63,.45);z-index:45}
-.more-sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;padding:18px 16px 24px;box-shadow:0 -12px 32px rgba(16,35,63,.16);z-index:50;max-height:82vh;overflow-y:auto}
+.more-sheet{position:fixed;left:0;right:0;bottom:0;background:var(--paper);border-radius:18px 18px 0 0;padding:18px 16px 24px;box-shadow:0 -12px 32px rgba(16,35,63,.16);z-index:50;max-height:82vh;overflow-y:auto}
 .more-item{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;min-height:48px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font-weight:600;margin-top:8px;text-align:left}
-.more-item:hover{background:#faf8f3;border-color:#c6ccd4}
-.more-item.danger{color:var(--red);border-color:#f2d1cf}
-.review-item{padding:14px;border:1px solid var(--line);border-radius:10px;text-align:left;margin-top:10px;background:#faf9f6}
-.note-item{padding:15px;border:1px solid var(--line);border-radius:11px;background:#fff;margin-bottom:10px}
+.more-item:hover{background:var(--cream);border-color:#c9bfa9}
+.more-item.danger{color:var(--red);border-color:#f0c6c3}
+.review-item{padding:15px;border:1px solid var(--line);border-radius:12px;text-align:left;margin-top:11px;background:var(--cream)}
+.note-item{padding:18px;border:1px solid var(--line);border-left:4px solid var(--orange);border-radius:12px;background:var(--paper);margin-bottom:12px;box-shadow:0 2px 10px rgba(16,35,63,.03)}
+.note-ans{background:var(--green-bg);color:var(--green);border-radius:9px;padding:10px 12px;font-size:14px;margin:8px 0}
 .syl-item{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 @media(max-width:900px){
-  .hero-grid,.about-grid{grid-template-columns:1fr;gap:30px}
+  .hero-grid,.about-grid,.dash-hero{grid-template-columns:1fr;gap:22px}
   .exam-grid{grid-template-columns:repeat(3,1fr)}
   .stage-grid{grid-template-columns:1fr}
   .app-shell{grid-template-columns:1fr}
   .sidebar{display:none}
-  .main{padding:24px 18px 92px}
-  .mobile-menu{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);justify-content:space-around;padding:6px 4px;z-index:30}
-  .mobile-menu button{border:0;background:none;color:var(--muted);font-size:12px;display:grid;justify-items:center;align-content:center;gap:3px;padding:6px 4px;min-width:56px;min-height:48px}
-  .mobile-menu button.active{color:var(--navy);font-weight:800}
+  .main{padding:20px 16px 96px}
+  .mobile-menu{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--paper);border-top:1px solid var(--line);justify-content:space-around;padding:4px 4px 6px;z-index:30}
+  .mobile-menu button{border:0;border-top:3px solid transparent;background:none;color:var(--muted);font-size:12px;display:grid;justify-items:center;align-content:center;gap:3px;padding:6px 4px;min-width:56px;min-height:48px}
+  .mobile-menu button.active{color:var(--navy);font-weight:800;border-top-color:var(--orange)}
   .stats{grid-template-columns:repeat(2,1fr)}
+  .stats-3{grid-template-columns:repeat(3,1fr)}
   .dash-grid{grid-template-columns:1fr}
   .navlinks{display:none}
 }
 @media(max-width:600px){
   .container{width:calc(100% - 28px)}
   .topbar{height:64px}
+  .navactions .pill{max-width:142px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
+  .tabs{gap:6px}
+  .tab{padding:8px 12px}
   .hero{padding:48px 0}
   .hero h1{letter-spacing:-1.7px}
   .feature-grid,.exam-grid{grid-template-columns:1fr 1fr}
@@ -206,13 +236,16 @@ button{cursor:pointer}
   .page-head{display:block}
   .page-head .btn{margin-top:12px}
   .subject-grid,.mode-grid{grid-template-columns:1fr}
-  .stats{gap:10px}
+  .stats{grid-template-columns:repeat(2,1fr);gap:10px}
+  .stats-3{grid-template-columns:1fr;gap:10px}
   .stat{padding:14px}
-  .stat .num{font-size:23px}
+  .stat .num{font-size:22px}
   .card{padding:16px}
+  .dash-hero{padding:20px}
+  .quiz-booklet{padding:18px}
   .question{font-size:18px}
-  .form-wrap{margin:20px auto;padding:22px}
-  .field input,.field select,.field textarea{font-size:16px;min-height:46px}
+  .auth-wrap{margin:16px auto;padding:20px}
+  .field input,.field select,.field textarea{font-size:16px;min-height:48px}
   .btn,.tab,.option,.topic,.subject,.exam{min-height:44px}
   .cta{padding:27px 18px}
   .bar-row{grid-template-columns:130px 1fr 40px}
@@ -223,7 +256,7 @@ button{cursor:pointer}
 <body>
 <header class="topbar">
   <div class="container nav">
-    <button class="brand" type="button" data-act="brand"><span class="brand-mark" data-ico="brand-book" data-size="19"></span> TNPSC<span style="color:var(--accent)">HUB</span></button>
+    <button class="brand" type="button" data-act="brand"><span class="brand-mark" data-ico="brand-book" data-size="19"></span><span>TNPSC<span style="color:var(--accent)">HUB</span></span></button>
     <nav class="navlinks" id="topNavLinks">
       <a href="#about" data-act="landing-sec" data-sec="about">About</a>
       <a href="#features" data-act="landing-sec" data-sec="features">Features</a>
@@ -359,21 +392,22 @@ button{cursor:pointer}
 
 <section id="auth" class="hidden">
   <div class="container">
-    <div class="form-wrap card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
-        <div class="brand"><span class="brand-mark" data-ico="brand-book" data-size="19"></span> TNPSC<span style="color:var(--accent)">HUB</span></div>
+    <div class="auth-wrap card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <div class="brand"><span class="brand-mark" data-ico="brand-book" data-size="19"></span><span>TNPSC<span style="color:var(--accent)">HUB</span></span></div>
         <button class="btn small" id="authBackBtn" type="button" data-act="show-landing">← Back</button>
       </div>
       <div class="eyebrow" id="authStep">ACCOUNT</div>
-      <h2 id="authTitle" style="color:var(--navy);margin:5px 0">Create your account</h2>
-      <p class="muted" id="authDesc">Start your TNPSC preparation.</p>
+      <div id="authBreadcrumbs" class="auth-steps"></div>
+      <h2 id="authTitle" style="color:var(--navy);margin:4px 0 6px;font-size:24px;letter-spacing:-.5px">Create your account</h2>
+      <p class="muted" id="authDesc" style="margin:0 0 14px;font-size:14px">Start your TNPSC preparation.</p>
       <div id="authError" class="auth-alert hidden"></div>
       <div id="googleAuthWrap"></div>
       <form id="authForm" novalidate>
         <div id="authFields"></div>
-        <button class="btn primary" style="width:100%;margin-top:10px" id="authAction" type="submit">Create account →</button>
+        <button class="btn primary" style="width:100%;margin-top:12px;min-height:48px" id="authAction" type="submit">Create account →</button>
       </form>
-      <p class="muted" style="text-align:center;font-size:12px;margin-top:14px" id="authSwitch"></p>
+      <p class="muted" style="text-align:center;font-size:13px;margin-top:16px" id="authSwitch"></p>
       <p class="muted" style="text-align:center;font-size:12px;margin-top:8px">By continuing, you agree to our <a href="#terms" data-act="show-legal" data-tab="terms" style="color:var(--navy)">Terms</a> &amp; <a href="#privacy" data-act="show-legal" data-tab="privacy" style="color:var(--navy)">Privacy Policy</a>.</p>
     </div>
   </div>
@@ -382,15 +416,22 @@ button{cursor:pointer}
 <section id="app" class="hidden">
   <div class="app-shell">
     <aside class="sidebar">
-      <div class="brand side-brand"><span class="brand-mark" data-ico="brand-book" data-size="19"></span> TNPSC<span style="color:var(--orange)">HUB</span></div>
-      <div class="side-label">STUDENT SPACE</div>
+      <div class="brand side-brand"><span class="brand-mark" data-ico="brand-book" data-size="19"></span><span>TNPSC<span style="color:var(--orange)">HUB</span></span></div>
+      <div class="side-label">STUDY MENU</div>
       <button class="side-link active" type="button" data-page="home" data-act="go"><span data-ico="home" data-size="16"></span>Dashboard</button>
-      <button class="side-link" type="button" data-page="practice" data-act="go"><span data-ico="book-open" data-size="16"></span>Practice</button>
-      <button class="side-link" type="button" data-page="mock" data-act="go"><span data-ico="clipboard-check" data-size="16"></span>Mock tests</button>
+      <button class="side-link" type="button" data-page="practice" data-act="go"><span data-ico="book-open" data-size="16"></span>MCQ Practice</button>
+      <button class="side-link" type="button" data-page="mock" data-act="go"><span data-ico="clipboard-check" data-size="16"></span>Mock Tests</button>
       <button class="side-link" type="button" data-page="materials" data-act="go"><span data-ico="file-text" data-size="16"></span>Study materials</button>
-      <button class="side-link" type="button" data-page="progress" data-act="go"><span data-ico="trending-up" data-size="16"></span>My progress</button>
+      <button class="side-link" type="button" data-page="progress" data-act="go"><span data-ico="trending-up" data-size="16"></span>My Progress</button>
       <button class="side-link" type="button" data-page="planner" data-act="go"><span data-ico="calendar" data-size="16"></span>Study planner</button>
       <div class="side-bottom">
+        <div class="side-user" id="sideUserBox">
+          <div class="side-avatar" id="sideAvatar">S</div>
+          <div style="min-width:0">
+            <div id="sideUserName" style="font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Student</div>
+            <div id="sideUserMeta" style="font-size:12px;color:#cbd5e1">Group 4</div>
+          </div>
+        </div>
         <button class="side-link" type="button" data-page="profile" data-act="go"><span data-ico="user" data-size="16"></span>My profile</button>
         <button class="side-link" type="button" data-act="show-legal" data-tab="privacy"><span data-ico="shield" data-size="16"></span>Privacy &amp; Terms</button>
         <button class="side-link" type="button" data-act="logout"><span data-ico="log-out" data-size="16"></span>Log out</button>
@@ -477,14 +518,14 @@ function hydrateStaticIcons(){
 }
 
 const SUBJECTS = [
-  {name:'குடிமையியல் (Civics)',icon:'scale',desc:'civics.json · குடிமையியல் முக்கிய வினாக்கள்'},
-  {name:'தமிழ் (Tamil)',icon:'languages',desc:'tamil.json · தமிழ் முக்கிய வினாக்கள்'},
-  {name:'அறிவியல் (Science)',icon:'atom',desc:'science.json · அறிவியல் 1000 & BOX வினாக்கள்'},
-  {name:'வரலாறு (History)',icon:'landmark',desc:'history.json · வரலாறு 1000 முக்கிய வினாக்கள்'},
-  {name:'புவியியல் (Geography)',icon:'globe',desc:'geography.json · புவியியல் முக்கிய வினாக்கள்'},
-  {name:'சமூக அறிவியல் (Social Science)',icon:'layers',desc:'social-science.json · சமூக அறிவியல் BOX வினாக்கள்'},
-  {name:'பொருளாதாரம் (Economics)',icon:'rupee',desc:'economics.json · பொருளாதாரம் முக்கிய வினாக்கள்'},
-  {name:'TNPSC இலக்கணம் (10 வருட வினாக்கள் தொகுப்பு)',icon:'pen',desc:'grammar.json · பத்து வருட இலக்கண வினாக்கள்'}
+  {name:'குடிமையியல் (Civics)',icon:'scale',desc:'Indian Constitution, Polity & Fundamental Rights',bg:'#eef3fa',fg:'#10233f'},
+  {name:'தமிழ் (Tamil)',icon:'languages',desc:'பொதுத்தமிழ், செய்யுள், திருக்குறள் & அறிஞர்கள்',bg:'#fef5e4',fg:'#8f5f1a'},
+  {name:'அறிவியல் (Science)',icon:'atom',desc:'Physics, Chemistry & Biology (Samacheer Box Qs)',bg:'#edf8f2',fg:'#137356'},
+  {name:'வரலாறு (History)',icon:'landmark',desc:'Ancient India, Cholas & Freedom Movement',bg:'#fdf1f0',fg:'#b82820'},
+  {name:'புவியியல் (Geography)',icon:'globe',desc:'Indian & Tamil Nadu Rivers, Soil & Monsoon',bg:'#eef6f7',fg:'#155e63'},
+  {name:'சமூக அறிவியல் (Social Science)',icon:'layers',desc:'Unit 8 & Unit 9 TN Heritage & Administration',bg:'#f5f1fa',fg:'#4a3269'},
+  {name:'பொருளாதாரம் (Economics)',icon:'rupee',desc:'RBI, Five-Year Plans, GST & TN Welfare',bg:'#fef5e4',fg:'#8f5f1a'},
+  {name:'TNPSC இலக்கணம் (10 வருட வினாக்கள் தொகுப்பு)',icon:'pen',desc:'10 Years PYQ இலக்கணம் & இலக்கிய நயம்',bg:'#eef3fa',fg:'#10233f'}
 ];
 
 const SUBJECT_NAMES = new Set(SUBJECTS.map(s => s.name));
@@ -1121,7 +1162,13 @@ function syncTopbar(){
   if(state.loggedIn){
     links.classList.add('hidden');
     const badge = inAuth ? esc(state.user.email || state.user.name) : `${esc(state.user.exam)} · ${esc(state.user.name)}`;
-    actions.innerHTML = `<span class="pill">${badge}</span><button class="btn small" type="button" data-act="logout">Log out</button>`;
+    actions.innerHTML = `<span class="pill warm">${badge}</span><button class="btn small" type="button" data-act="logout">Log out</button>`;
+    const sideAv = document.getElementById('sideAvatar');
+    const sideName = document.getElementById('sideUserName');
+    const sideMeta = document.getElementById('sideUserMeta');
+    if(sideAv) sideAv.textContent = (state.user.name || 'S').trim().charAt(0).toUpperCase() || 'S';
+    if(sideName) sideName.textContent = state.user.name || 'Student';
+    if(sideMeta) sideMeta.textContent = `${state.user.exam} · ${state.user.language}`;
   }else if(inAuth){
     links.classList.add('hidden');
     actions.innerHTML = authMode === 'signup'
@@ -1337,6 +1384,7 @@ function googleButtonHtml(label){
 
 function renderAuthForm(){
   const stepEl = document.getElementById('authStep');
+  const crumbsEl = document.getElementById('authBreadcrumbs');
   const titleEl = document.getElementById('authTitle');
   const descEl = document.getElementById('authDesc');
   const googleWrap = document.getElementById('googleAuthWrap');
@@ -1351,15 +1399,30 @@ function renderAuthForm(){
   if(backBtn) backBtn.classList.toggle('hidden', !!state.loggedIn);
   syncTopbar();
 
+  if(crumbsEl){
+    if(authMode === 'signup'){
+      const currentIdx = authStep === 1 ? 0 : authStep === 2 ? 1 : (profileStep === 1 ? 2 : 3);
+      const labels = ['1. Account', '2. Email OTP', '3. Study Goal', '4. Schedule'];
+      crumbsEl.classList.remove('hidden');
+      crumbsEl.innerHTML = labels.map((lbl, i) => {
+        const cls = i < currentIdx ? 'done' : i === currentIdx ? 'active' : '';
+        return `<span class="auth-step-pill ${cls}">${lbl}</span>`;
+      }).join('');
+    }else{
+      crumbsEl.classList.add('hidden');
+      crumbsEl.innerHTML = '';
+    }
+  }
+
   if(authMode === 'signup' && authStep === 1){
     stepEl.textContent = 'ACCOUNT · STEP 1 OF 3';
-    titleEl.textContent = 'Create your account';
+    titleEl.textContent = 'Start your free study plan';
     descEl.textContent = otpUnavailable
-      ? (authConfig.googleEnabled ? 'Continue with Google to create your account.' : 'Account registration is temporarily unavailable.')
+      ? (authConfig.googleEnabled ? 'Sign up in one tap with Google below.' : 'Account registration is temporarily unavailable.')
       : (authConfig.googleEnabled
-          ? 'Verify your email with a real OTP or continue with Google.'
-          : 'Verify your email with a 6-digit OTP to create your account.');
-    googleWrap.innerHTML = authConfig.googleEnabled ? googleButtonHtml('Sign up with Google') : '';
+          ? 'Join in 30 seconds with Google, or enter your name & email below.'
+          : 'Enter your name and email — we will send a 6-digit code.');
+    googleWrap.innerHTML = authConfig.googleEnabled ? googleButtonHtml('Continue with Google (Fastest)') : '';
     const otpNotice = otpUnavailable
       ? `<div class="notice warn" style="margin:0 0 12px;font-size:13px">${
           authConfig.googleEnabled
@@ -1369,31 +1432,31 @@ function renderAuthForm(){
       : '';
     fieldsEl.innerHTML = `
       ${otpNotice}
-      <div class="field"><label for="name">Full name</label><input id="name" value="${esc(pendingSignup.name)}" placeholder="Your full name"></div>
+      <div class="field"><label for="name">Your full name</label><input id="name" value="${esc(pendingSignup.name)}" placeholder="e.g. Karthik Raja"></div>
       <div class="field"><label for="email">Email address</label><input id="email" type="email" value="${esc(pendingSignup.email)}" placeholder="you@gmail.com"></div>
-      <div class="field"><label for="password">Password</label><input id="password" type="password" value="${esc(pendingSignup.password || '')}" placeholder="At least 8 characters"></div>
+      <div class="field"><label for="password">Create a password (min 8 characters)</label><input id="password" type="password" value="${esc(pendingSignup.password || '')}" placeholder="At least 8 letters or numbers"></div>
     `;
-    actionEl.textContent = authBusy ? 'Sending OTP...' : 'Send Email OTP →';
-    switchEl.innerHTML = `Already have an account? <a href="#login" data-act="show-auth" data-mode="login">Log in</a>`;
+    actionEl.textContent = authBusy ? 'Sending verification code...' : 'Continue with Email OTP →';
+    switchEl.innerHTML = `Already registered? <a href="#login" data-act="show-auth" data-mode="login" style="color:var(--navy);font-weight:700">Log in here</a>`;
   }else if(authMode === 'signup' && authStep === 2){
     stepEl.textContent = 'EMAIL VERIFICATION · STEP 2 OF 3';
-    titleEl.textContent = 'Verify your email';
-    descEl.textContent = `Enter the 6-digit OTP sent to ${pendingSignup.email}.`;
+    titleEl.textContent = 'Check your email inbox';
+    descEl.textContent = `Enter the 6-digit OTP code sent to ${pendingSignup.email}.`;
     googleWrap.innerHTML = '';
     fieldsEl.innerHTML = `
       <div class="field">
-        <label for="otpCode">6-digit verification code</label>
+        <label for="otpCode">6-digit code</label>
         <input id="otpCode" class="otp-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000">
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0">
-        <small class="muted">Valid for 10 minutes</small>
+        <small class="muted">Valid for 10 minutes (also check Spam folder)</small>
         <button class="btn small" id="resendOtpBtn" type="button" data-act="resend-otp">Resend OTP</button>
       </div>
     `;
     updateResendButton();
     setTimeout(() => document.getElementById('otpCode')?.focus(), 0);
-    actionEl.textContent = authBusy ? 'Verifying...' : 'Verify OTP & Continue →';
-    switchEl.innerHTML = `<a href="#signup" data-act="change-email">← Change email</a>`;
+    actionEl.textContent = authBusy ? 'Checking code...' : 'Verify & Continue →';
+    switchEl.innerHTML = `<a href="#signup" data-act="change-email" style="color:var(--navy)">← Use a different email</a>`;
   }else if(authMode === 'signup' && authStep === 3){
     const u = state.user;
     let storedPref = '';
@@ -1407,42 +1470,42 @@ function renderAuthForm(){
     googleWrap.innerHTML = '';
     if(profileStep === 1){
       stepEl.textContent = 'PROFILE SETUP · STEP 1 OF 2';
-      titleEl.textContent = 'Goal & background';
-      descEl.textContent = 'First, tell us which exam you are targeting.';
+      titleEl.textContent = 'Which exam are you preparing for?';
+      descEl.textContent = 'This helps us choose the right Tamil & GS topics for your daily plan.';
       fieldsEl.innerHTML = `
         <div class="progress" style="margin-bottom:14px"><span style="width:50%"></span></div>
-        <div class="field"><label for="exam">Target exam</label><select id="exam">${optionsHtml(['Group 1','Group 2','Group 2A','Group 4','VAO'], selectedExam)}</select></div>
-        <div class="field"><label for="qual">Qualification</label><select id="qual">${optionsHtml(['12th standard','Diploma','Undergraduate','Graduate','Postgraduate'], selectedQual)}</select></div>
-        <div class="field"><label for="status">Current status</label><select id="status">${optionsHtml(['Student','Working','Full-time aspirant'], selectedStatus)}</select></div>
+        <div class="field"><label for="exam">Target TNPSC exam</label><select id="exam">${optionsHtml(['Group 1','Group 2','Group 2A','Group 4','VAO'], selectedExam)}</select></div>
+        <div class="field"><label for="qual">Education qualification</label><select id="qual">${optionsHtml(['12th standard','Diploma','Undergraduate','Graduate','Postgraduate'], selectedQual)}</select></div>
+        <div class="field"><label for="status">What do you currently do?</label><select id="status">${optionsHtml(['Student','Working','Full-time aspirant'], selectedStatus)}</select></div>
       `;
-      actionEl.textContent = 'Continue to schedule →';
+      actionEl.textContent = 'Next: Set daily timing →';
       switchEl.innerHTML = '';
     }else{
       stepEl.textContent = 'PROFILE SETUP · STEP 2 OF 2';
-      titleEl.textContent = 'Routine & language';
-      descEl.textContent = `Customise your daily ${selectedExam} study plan around your day.`;
+      titleEl.textContent = 'When do you get free time?';
+      descEl.textContent = `We will arrange your ${selectedExam} study plan around your work or college day.`;
       fieldsEl.innerHTML = `
         <div class="progress" style="margin-bottom:14px"><span style="width:100%"></span></div>
-        <div class="field"><label for="shift">Work timing</label><select id="shift">${optionsHtml(['Morning','Evening','Night shift','Not applicable'], selectedShift)}</select></div>
-        <div class="field"><label for="dailyTime">Daily available time</label><select id="dailyTime">${optionsHtml(['30 minutes','1 hour','2 hours'], selectedTime)}</select></div>
-        <div class="field"><label for="lang">Language preference</label><select id="lang">${optionsHtml(['Tamil','English','Tanglish'], selectedLang)}</select></div>
+        <div class="field"><label for="shift">Work / college shift</label><select id="shift">${optionsHtml(['Morning','Evening','Night shift','Not applicable'], selectedShift)}</select></div>
+        <div class="field"><label for="dailyTime">Time you can study daily</label><select id="dailyTime">${optionsHtml(['30 minutes','1 hour','2 hours'], selectedTime)}</select></div>
+        <div class="field"><label for="lang">Reading language</label><select id="lang">${optionsHtml(['Tamil','English','Tanglish'], selectedLang)}</select></div>
       `;
-      actionEl.textContent = authBusy ? 'Saving...' : 'Build my study plan →';
-      switchEl.innerHTML = `<a href="#onboarding-back" data-act="profile-prev">← Back to goal &amp; background</a>`;
+      actionEl.textContent = authBusy ? 'Preparing your desk...' : 'Open My Study Plan →';
+      switchEl.innerHTML = `<a href="#onboarding-back" data-act="profile-prev" style="color:var(--navy)">← Change exam or qualification</a>`;
     }
   }else{
-    stepEl.textContent = 'ACCOUNT';
+    stepEl.textContent = 'ACCOUNT LOGIN';
     titleEl.textContent = 'Welcome back';
     descEl.textContent = authConfig.googleEnabled
-      ? 'Log in with your email and password or Google.'
-      : 'Log in with your registered email and password.';
-    googleWrap.innerHTML = authConfig.googleEnabled ? googleButtonHtml('Continue with Google') : '';
+      ? 'Sign in with Google in one click, or enter your email & password.'
+      : 'Enter your registered email and password.';
+    googleWrap.innerHTML = authConfig.googleEnabled ? googleButtonHtml('Sign in with Google') : '';
     fieldsEl.innerHTML = `
       <div class="field"><label for="email">Email address</label><input id="email" type="email" value="${esc(pendingLoginEmail || state.user.email)}" placeholder="you@gmail.com"></div>
       <div class="field"><label for="password">Password</label><input id="password" type="password" placeholder="Enter your password"></div>
     `;
-    actionEl.textContent = authBusy ? 'Logging in...' : 'Log in →';
-    switchEl.innerHTML = `New to TNPSCHUB? <a href="#signup" data-act="show-auth" data-mode="signup">Create account</a>`;
+    actionEl.textContent = authBusy ? 'Logging in...' : 'Log in to Study Desk →';
+    switchEl.innerHTML = `New student? <a href="#signup" data-act="show-auth" data-mode="signup" style="color:var(--navy);font-weight:700">Create a free account</a>`;
   }
 }
 
@@ -1802,47 +1865,93 @@ function home(){
   const acc = overallAccuracy();
   const focus = weakestSubject();
   return `
-    ${head('STUDENT DASHBOARD', `${greetingText()}, ${esc(state.user.name)} 👋`, `A steady ${esc(state.user.dailyTime)} plan for ${esc(state.user.exam)} (${esc(state.user.language)}).`, `<button class="btn primary" type="button" data-act="go" data-page="practice">Start practice →</button>`)}
-    <div class="grid stats">
-      <div class="card stat"><small>Study streak</small><div class="num">${state.stats.streak} ${state.stats.streak===1?'day':'days'}</div><small>${state.stats.streak>0?'Active consecutive days':'Finish a quiz to start'}</small></div>
-      <div class="card stat"><small>Questions practiced</small><div class="num">${state.stats.questionsPracticed}</div><small>Total completed</small></div>
-      <div class="card stat"><small>Today's target</small><div class="num">${todayDone} / ${target}</div><small>Questions completed today</small></div>
-      <div class="card stat"><small>Overall accuracy</small><div class="num">${acc === null ? '—' : acc + '%'}</div><small>${acc === null ? 'No attempts yet' : 'Across your practice'}</small></div>
+    <div class="dash-hero">
+      <div>
+        <div class="eyebrow" style="color:#ffd78a">YOUR STUDY DESK · ${esc(state.user.exam.toUpperCase())}</div>
+        <h1>${greetingText()}, ${esc(state.user.name)}</h1>
+        <p class="dash-hero-sub">${lastTopic
+          ? `Continue where you stopped in <b>${esc(lastTopic.subject.split(' (')[0])}</b> (${esc(lastTopic.topic)}), or follow today's 3-step plan below.`
+          : `Ready for your ${esc(state.user.dailyTime)} ${esc(state.user.language)} plan (${esc(state.user.shift)} routine). Pick a task or start practicing below.`}</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          ${lastTopic
+            ? `<button class="btn orange" type="button" data-act="open-recent" data-idx="0">Continue practice →</button>`
+            : `<button class="btn orange" type="button" data-act="go" data-page="practice">Start practicing →</button>`}
+          <button class="btn" type="button" data-act="open-material-tab" data-tab="notes">Read Q&amp;A Notes</button>
+        </div>
+      </div>
+      <div class="dash-hero-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px">
+          <span>Today's question goal</span>
+          <strong style="color:#ffd78a">${todayDone} / ${target} Qs</strong>
+        </div>
+        <div class="progress"><span style="width:${targetPct}%"></span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:12px;color:#dbe3ee">
+          <span>${targetPct}% of daily target done</span>
+          <span>${state.stats.streak} ${state.stats.streak===1?'day':'days'} streak</span>
+        </div>
+      </div>
     </div>
+
+    <div class="grid stats-3">
+      <div class="card stat">
+        <div class="stat-ico" style="background:var(--sand);color:var(--accent)">${svgIcon('zap',20)}</div>
+        <div><small>Study streak</small><div class="num">${state.stats.streak} ${state.stats.streak===1?'day':'days'}</div><small>${state.stats.streak>0?'Active days in a row':'Complete 1 quiz today'}</small></div>
+      </div>
+      <div class="card stat">
+        <div class="stat-ico" style="background:var(--green-bg);color:var(--green)">${svgIcon('check-circle',20)}</div>
+        <div><small>Questions answered</small><div class="num">${state.stats.questionsPracticed}</div><small>Total practiced so far</small></div>
+      </div>
+      <div class="card stat">
+        <div class="stat-ico" style="background:#eef3fa;color:var(--navy)">${svgIcon('target',20)}</div>
+        <div><small>Overall accuracy</small><div class="num">${acc === null ? '—' : acc + '%'}</div><small>${acc === null ? 'Take a short quiz' : 'Right answers overall'}</small></div>
+      </div>
+    </div>
+
     <div class="grid dash-grid">
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3>${lastTopic ? 'Continue your preparation' : 'Start your preparation'}</h3><span class="pill">${esc(state.user.exam)}</span></div>
-        <p class="muted" style="font-size:13px">${lastTopic ? `${esc(lastTopic.subject)} · ${esc(lastTopic.topic)}` : 'No practice sessions yet — choose a subject to begin.'}</p>
-        <div class="progress"><span style="width:${targetPct}%"></span></div>
-        <p class="muted" style="font-size:12px;margin:10px 0 16px">Daily target progress · ${targetPct}% completed</p>
-        ${lastTopic
-          ? `<button class="btn primary" type="button" data-act="open-recent" data-idx="0">Continue practice →</button>`
-          : `<button class="btn primary" type="button" data-act="go" data-page="practice">Choose a subject →</button>`
-        }
-      </div>
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center"><h3>Today's study plan</h3><span class="muted" style="font-size:12px">${doneCount}/3 done</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h3 style="margin:0">Today's study plan</h3>
+          <span class="pill ${doneCount===3?'good':'warm'}">${doneCount}/3 done</span>
+        </div>
+        <p class="muted" style="font-size:12px;margin:0 0 12px">Tap a step when you finish it today.</p>
         ${plan.map((item,i)=>`
-          <div class="plan-row interactive" role="button" tabindex="0" data-act="toggle-plan" data-idx="${i}" title="Click to toggle completion">
-            <span class="check" style="${state.planDone[i]?'':'background:#fff0d9;color:var(--accent)'}">${state.planDone[i]?svgIcon('check',13):(i+1)}</span>
-            <div><b style="${state.planDone[i]?'text-decoration:line-through;color:var(--muted)':''}">${esc(item.title)}</b><div class="muted" style="font-size:12px">${esc(item.meta)} · ${state.planDone[i]?'Done':'Click to mark done'}</div></div>
+          <div class="plan-row interactive" role="button" tabindex="0" data-act="toggle-plan" data-idx="${i}" title="Tap to mark done">
+            <span class="check" style="${state.planDone[i]?'':'background:var(--sand);color:var(--accent)'}">${state.planDone[i]?svgIcon('check',14):(i+1)}</span>
+            <div style="min-width:0;flex:1">
+              <b style="display:block;font-size:14px;${state.planDone[i]?'text-decoration:line-through;color:var(--muted)':''}">${esc(item.title)}</b>
+              <div class="muted" style="font-size:12px">${esc(item.meta)}</div>
+            </div>
           </div>
         `).join('')}
       </div>
-    </div>
-    <div class="card" style="margin-top:18px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3>Choose a subject</h3><button class="btn small" type="button" data-act="go" data-page="practice">All subjects →</button></div>
-      <div class="grid subject-grid">${subjectCards()}</div>
-    </div>
-    <div class="grid dash-grid" style="margin-top:18px">
-      <div class="card"><h3>Drive Q&amp;A Library</h3><p class="muted">${questionSummary.loaded ? `${questionSummary.totalQuestions} questions (${questionSummary.totalMcq} 4-option MCQs) loaded from Drive.` : 'Browse all subject questions and answers from your Drive folder.'}</p><button class="btn" type="button" data-act="open-material-tab" data-tab="notes">Browse Q&amp;As →</button></div>
-      <div class="card">
-        <h3>Focus subject</h3>
-        ${focus
-          ? `<b>${esc(focus.name)} · ${focus.pct}% accuracy</b><p class="muted">Lowest scoring subject across ${focus.attempted} question(s) attempted.</p><button class="btn" type="button" data-act="pick-subject" data-subj="${esc(focus.name)}">Revise subject →</button>`
-          : `<b>No focus area yet</b><p class="muted">Complete a practice quiz to detect subjects that need revision.</p><button class="btn" type="button" data-act="go" data-page="practice">Start first quiz →</button>`
-        }
+      <div style="display:grid;gap:16px">
+        <div class="card ${focus?'focus-card':''}">
+          <div class="eyebrow" style="margin-bottom:6px">FOCUS AREA</div>
+          ${focus
+            ? `<h3 style="margin:0 0 6px">${esc(focus.name)} · ${focus.pct}%</h3>
+               <p class="muted" style="font-size:13px;margin:0 0 14px">Your lowest scoring subject across ${focus.attempted} question(s). A quick revision helps most.</p>
+               <button class="btn primary" type="button" data-act="pick-subject" data-subj="${esc(focus.name)}">Revise this subject →</button>`
+            : `<h3 style="margin:0 0 6px">Find your weak subject</h3>
+               <p class="muted" style="font-size:13px;margin:0 0 14px">Finish one 10-question practice set and we will highlight which subject needs more revision.</p>
+               <button class="btn primary" type="button" data-act="go" data-page="practice">Start a 10-Q warmup →</button>`}
+        </div>
+        <div class="card">
+          <h3>Study Materials &amp; Notes</h3>
+          <p class="muted" style="font-size:13px;margin:0 0 14px">${questionSummary.loaded ? `${questionSummary.totalQuestions} questions &amp; answers organised by subject for easy reading.` : 'Read topic Q&amp;A notes and review your saved questions.'}</p>
+          <button class="btn" type="button" data-act="open-material-tab" data-tab="notes">Open Study Notes →</button>
+        </div>
       </div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <div>
+          <h3 style="margin:0 0 2px">Practice by Subject</h3>
+          <small class="muted">Pick any subject below to start MCQs or answer recall.</small>
+        </div>
+        <button class="btn small" type="button" data-act="go" data-page="practice">All subjects →</button>
+      </div>
+      <div class="grid subject-grid">${subjectCards()}</div>
     </div>
   `;
 }
@@ -1853,12 +1962,12 @@ function subjectCards(){
     const info = byName[s.name];
     const meta = info
       ? (info.mcqCount > 0
-          ? `${info.total} questions · ${info.mcqCount} 4-option MCQs`
-          : `${info.total} questions · Answer recall`)
+          ? `${info.total} questions · ${info.mcqCount} MCQs`
+          : `${info.total} questions · Q&A recall`)
       : s.desc;
     return `
       <button class="subject" type="button" data-act="pick-subject" data-subj="${esc(s.name)}">
-        <span class="subject-icon">${svgIcon(s.icon,20)}</span>
+        <span class="subject-icon" style="background:${s.bg};color:${s.fg}">${svgIcon(s.icon,20)}</span>
         <span><strong>${esc(s.name)}</strong><small>${esc(meta)}</small></span>
         <span>${svgIcon('chevron-right',18)}</span>
       </button>
@@ -1868,17 +1977,17 @@ function subjectCards(){
 
 function practice(){
   return `
-    ${head('PRACTICE ARENA','What would you like to study?','Choose a subject from the Drive question bank.')}
+    ${head('MCQ PRACTICE','Choose a subject','Pick any subject below to take 4-option MCQs or flashcard revision.')}
     <div class="grid subject-grid">${subjectCards()}</div>
     <div class="card" style="margin-top:20px">
       <h3>Recently practiced</h3>
       ${state.recentTopics.length === 0
-        ? `<p class="muted" style="margin:0">No recent practice sessions yet. Select any subject above to begin.</p>`
+        ? `<p class="muted" style="margin:0">No practice sessions yet. Tap any subject above to begin.</p>`
         : `<div class="topic-list">
             ${state.recentTopics.map((r,i)=>`
               <button class="topic" type="button" data-act="open-recent" data-idx="${i}">
                 <span><b>${esc(r.subject)}</b><br><small class="muted">${esc(r.topic)} · ${r.count} questions</small></span>
-                <span>Practice →</span>
+                <span class="pill warm">Practice again →</span>
               </button>
             `).join('')}
           </div>`
@@ -1976,28 +2085,28 @@ function pickTopicSet(key){
 function topics(){
   if(!questionCache[subject]){
     ensureSubjectQuestions(subject);
-    return `${head('SUBJECT / ' + subject,'Loading questions...','Fetching questions from the Drive dataset.')}<div class="card"><p class="muted">Loading ${esc(subject)}...</p></div>`;
+    return `${head('SUBJECT / ' + subject,'Loading questions...','Preparing your study set.')}<div class="card"><p class="muted">Loading ${esc(subject)}...</p></div>`;
   }
   const sets = buildTopicSets(subject);
   return `
-    ${head('SUBJECT', esc(subject), 'Choose a question set or playlist from your Drive files.')}
+    ${head('SUBJECT', esc(subject), 'Choose a question set or topic playlist below.')}
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-        <h3>${esc(subject)} sets</h3>
-        <span class="pill">${questionCache[subject].length} total questions</span>
+        <h3>${esc(subject)} question sets</h3>
+        <span class="pill warm">${questionCache[subject].length} total questions</span>
       </div>
       <div class="topic-list">
         ${sets.map(s => {
           const done = state.stats.completedTopics.includes(`${subject}: ${s.label}`);
           return `
             <button class="topic" type="button" data-act="pick-topic-set" data-key="${esc(s.key)}">
-              <span><b>${esc(s.label)}</b><br><small class="muted">${esc(s.desc)}${done?' · Practiced':''}</small></span>
+              <span><b>${esc(s.label)}</b><br><small class="muted">${esc(s.desc)}${done?' · Completed before':''}</small></span>
               <span>${svgIcon('chevron-right',18)}</span>
             </button>
           `;
         }).join('')}
       </div>
-      <button class="btn" type="button" style="margin-top:18px" data-act="go" data-page="practice">← Change subject</button>
+      <button class="btn" type="button" style="margin-top:18px" data-act="go" data-page="practice">← Back to all subjects</button>
     </div>
   `;
 }
@@ -2012,29 +2121,29 @@ function modes(){
   const mcqCnt = filtered.filter(q => q.o.length === 4).length;
   const recallCnt = avail - mcqCnt;
   const counts = [];
-  if(avail > 10) counts.push({n:10, icon:'zap', title:'Quick Practice', sub:'10 questions'});
-  if(avail > 25) counts.push({n:25, icon:'layers', title:'Standard Drill', sub:'25 questions'});
-  if(avail > 50) counts.push({n:50, icon:'target', title:'50-Question Session', sub:'50 questions'});
-  if(avail > 0) counts.push({n:avail, icon:'clock', title:`All ${avail} Questions`, sub:'Complete selected set'});
+  if(avail > 10) counts.push({n:10, icon:'zap', title:'Quick Practice (10 Qs)', sub:'Takes about 5 minutes'});
+  if(avail > 25) counts.push({n:25, icon:'layers', title:'Standard Drill (25 Qs)', sub:'Takes about 15 minutes'});
+  if(avail > 50) counts.push({n:50, icon:'target', title:'Deep Practice (50 Qs)', sub:'Takes about 30 minutes'});
+  if(avail > 0) counts.push({n:avail, icon:'clock', title:`All ${avail} Questions`, sub:'Complete the full selected set'});
 
   return `
-    ${head('PRACTICE SETUP', esc(topic), `${esc(subject)} · ${avail} available (${mcqCnt} 4-option MCQs, ${recallCnt} Answer recall)`)}
+    ${head('PRACTICE SETUP', esc(topic), `${esc(subject)} · ${avail} questions ready (${mcqCnt} 4-option MCQs, ${recallCnt} Answer recall)`)}
     <div class="grid mode-grid">
       ${counts.map(c => `
         <button class="mode" type="button" data-act="launch-practice" data-count="${c.n}" data-title="${esc(c.title)}">
           <span class="feature-icon">${svgIcon(c.icon,18)}</span>
           <strong>${esc(c.title)}</strong>
-          <span class="muted">${esc(c.sub)}</span>
+          <span class="muted" style="font-size:13px">${esc(c.sub)}</span>
         </button>
       `).join('')}
     </div>
     <div class="card" style="margin-top:18px">
-      <h3>Practice preferences</h3>
-      <label style="display:flex;gap:10px;align-items:center;margin:10px 0;cursor:pointer"><input id="prefExplain" type="checkbox" checked> Show answer right after each selection</label>
-      <label style="display:flex;gap:10px;align-items:center;margin:10px 0;cursor:pointer"><input id="prefTimer" type="checkbox"> Enable 45s timer per question</label>
-      <label style="display:flex;gap:10px;align-items:center;margin:10px 0;cursor:pointer"><input id="prefShuffle" type="checkbox"> Shuffle question order</label>
+      <h3>Test preferences</h3>
+      <label style="display:flex;gap:10px;align-items:center;margin:10px 0;cursor:pointer"><input id="prefExplain" type="checkbox" checked> Show right answer immediately after each tap</label>
+      <label style="display:flex;gap:10px;align-items:center;margin:10px 0;cursor:pointer"><input id="prefTimer" type="checkbox"> Turn on 45-second timer per question</label>
+      <label style="display:flex;gap:10px;align-items:center;margin:10px 0;cursor:pointer"><input id="prefShuffle" type="checkbox"> Mix question order (Shuffle)</label>
     </div>
-    <button class="btn" type="button" style="margin-top:18px" data-act="go" data-page="topic">← Change set</button>
+    <button class="btn" type="button" style="margin-top:18px" data-act="go" data-page="topic">← Choose another set</button>
   `;
 }
 
@@ -2152,7 +2261,7 @@ function toggleBookmark(){
   saveState();
   const btn = document.getElementById('bookmarkBtn');
   const saved = isBookmarked(q.id);
-  if(btn) btn.innerHTML = `${svgIcon(saved ? 'bookmark-filled' : 'bookmark', 15)} ${saved ? 'Bookmarked' : 'Bookmark'}`;
+  if(btn) btn.innerHTML = `${svgIcon(saved ? 'bookmark-filled' : 'bookmark', 15)} ${saved ? 'Saved' : 'Save note'}`;
 }
 
 function isQuestionCorrect(q, ans){
@@ -2189,13 +2298,17 @@ function quiz(){
 
   return `
     <div class="question-card">
-      ${head(s.isMock ? 'MOCK SIMULATION' : 'PRACTICE', `${esc(s.subject)} · ${esc(s.topic)}`, `${esc(s.modeName)} · ${hasOpts ? (s.showExplain ? 'Instant answer on' : 'Review at end') : 'Answer recall (no options in Drive file)'}`)}
-      <div class="card">
+      ${head(s.isMock ? 'MOCK EXAM' : 'MCQ PRACTICE', `${esc(s.subject)} · ${esc(s.topic)}`, `${esc(s.modeName)} · ${hasOpts ? (s.showExplain ? 'Instant answer feedback' : 'Review answers at end') : 'Self-check recall card'}`)}
+      <div class="card quiz-booklet">
         <div class="question-meta">
-          <span>Question ${s.qIndex + 1} of ${s.total} <span class="pill" style="margin-left:6px">${esc(q.subject)}</span> <span class="pill">${esc(q.id)}</span></span>
+          <span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <strong style="color:var(--navy);font-size:13px">Question ${s.qIndex + 1} of ${s.total}</strong>
+            <span class="pill warm">${esc(q.subject)}</span>
+            <span class="pill">${esc(q.id)}</span>
+          </span>
           <div style="display:flex;align-items:center;gap:8px">
             ${s.useTimer ? `<span id="qTimerPill" class="timer-pill ${s.qTimeLeft<=10?'low':''}">${svgIcon('clock',13)} ${s.qTimeLeft}s</span>` : ''}
-            <span>${pct}%</span>
+            <span class="pill">${pct}%</span>
           </div>
         </div>
         <div class="progress"><span style="width:${pct}%"></span></div>
@@ -2210,23 +2323,23 @@ function quiz(){
                 else if(ans === i && i !== q.a) cls += ' wrong';
               }
               const disabled = reveal ? 'disabled' : '';
-              return `<button class="${cls}" type="button" ${disabled} data-act="select-opt" data-idx="${i}">${String.fromCharCode(65+i)}. &nbsp; ${esc(o)}</button>`;
+              return `<button class="${cls}" type="button" ${disabled} data-act="select-opt" data-idx="${i}"><span class="opt-key">${String.fromCharCode(65+i)}</span><span>${esc(o)}</span></button>`;
             }).join('')}
           </div>
           <div id="explain">
-            ${reveal ? `<div class="notice ${ans===q.a?'':'warn'}"><b>${ans===-1 ? 'Time expired.' : ans===q.a ? 'Correct answer!' : 'Correct option: ' + String.fromCharCode(65+q.a) + ' — ' + esc(q.o[q.a])}</b>${sourceText?`<div style="font-size:12px;margin-top:4px;opacity:.85">Source: ${esc(sourceText)}</div>`:''}</div>` : ''}
+            ${reveal ? `<div class="notice ${ans===q.a?'':'warn'}"><b>${ans===-1 ? 'Time ran out.' : ans===q.a ? 'Correct answer!' : 'Correct option: ' + String.fromCharCode(65+q.a) + ' — ' + esc(q.o[q.a])}</b>${sourceText?`<div style="font-size:12px;margin-top:4px;opacity:.85">Topic / Source: ${esc(sourceText)}</div>`:''}</div>` : ''}
           </div>
         ` : `
           <div id="recallWrap">
             ${!reveal
-              ? `<button class="btn primary" type="button" data-act="reveal-flash">Reveal Answer</button>`
+              ? `<button class="btn primary" type="button" data-act="reveal-flash">Show Answer →</button>`
               : `<div class="notice ${ans===false?'warn':''}">
                    <b>Answer: ${esc(q.answer)}</b>
-                   ${sourceText?`<div style="font-size:12px;margin-top:4px;opacity:.85">Source: ${esc(sourceText)}</div>`:''}
+                   ${sourceText?`<div style="font-size:12px;margin-top:4px;opacity:.85">Topic / Source: ${esc(sourceText)}</div>`:''}
                  </div>
                  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
-                   <button class="btn ${ans===true?'primary':''}" type="button" data-act="self-check" data-ok="1">${svgIcon('check',15)} Got it (Correct)</button>
-                   <button class="btn ${ans===false?'danger':''}" type="button" data-act="self-check" data-ok="0">${svgIcon('x',15)} Need review</button>
+                   <button class="btn ${ans===true?'primary':''}" type="button" data-act="self-check" data-ok="1">${svgIcon('check',15)} I knew this</button>
+                   <button class="btn ${ans===false?'danger':''}" type="button" data-act="self-check" data-ok="0">${svgIcon('x',15)} Need to revise</button>
                  </div>`
             }
           </div>
@@ -2234,12 +2347,12 @@ function quiz(){
         <div class="q-actions">
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn" type="button" data-act="go" data-page="${s.isMock ? 'mock' : 'mode'}">← Exit</button>
-            <button class="btn" id="bookmarkBtn" type="button" data-act="toggle-bookmark">${svgIcon(bookmarked ? 'bookmark-filled' : 'bookmark', 15)} ${bookmarked ? 'Bookmarked' : 'Bookmark'}</button>
-            <a class="btn" href="${reportIssueHref(q, s.topic)}" target="_blank" rel="noopener">Report wrong question</a>
+            <button class="btn" id="bookmarkBtn" type="button" data-act="toggle-bookmark">${svgIcon(bookmarked ? 'bookmark-filled' : 'bookmark', 15)} ${bookmarked ? 'Saved' : 'Save note'}</button>
+            <a class="btn small" href="${reportIssueHref(q, s.topic)}" target="_blank" rel="noopener">Report wrong question</a>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             ${(!s.showExplain && hasOpts && s.qIndex > 0) ? `<button class="btn" type="button" data-act="prev-q">← Previous</button>` : ''}
-            <button class="btn primary" type="button" data-act="next-q">${s.qIndex === s.total - 1 ? 'Finish practice' : 'Next question →'}</button>
+            <button class="btn primary" type="button" data-act="next-q">${s.qIndex === s.total - 1 ? 'Finish & See Score →' : 'Next question →'}</button>
           </div>
         </div>
       </div>
@@ -2405,14 +2518,14 @@ async function startMockTest(id){
 
 function mock(){
   return `
-    ${head('EXAM SIMULATION','Mock examinations','Timed 4-option MCQ simulations drawn directly from your Drive question files.')}
+    ${head('EXAM SIMULATION','Mock examinations','Timed 4-option MCQ simulations drawn from our TNPSC question bank.')}
     <div class="grid mode-grid">
       ${MOCK_TESTS.map(m => `
         <div class="card">
           <div class="eyebrow">${esc(m.exam)}</div>
           <h3>${esc(m.title)}</h3>
           <p class="muted">${esc(m.desc)}</p>
-          <span class="pill">${esc(m.badge)} · ${m.simQs} Q preview</span>
+          <span class="pill warm">${esc(m.badge)} · ${m.simQs} Q preview</span>
           <p style="margin-top:16px"><button class="btn primary" type="button" data-act="open-mock" data-id="${esc(m.id)}">View test details →</button></p>
         </div>
       `).join('')}
@@ -2438,7 +2551,7 @@ function mockDetail(){
         <div class="card stat"><small>Negative Marking</small><div class="num">None</div><small>TNPSC Prelims style</small></div>
         <div class="card stat"><small>Subjects</small><div class="num">${m.subjects.length}</div><small>${esc(m.subjects.join(', '))}</small></div>
       </div>
-      <p class="muted">Uses only 4-option MCQs from the Drive dataset. Answers are revealed together in Answer Review at the end.</p>
+      <p class="muted">Uses only 4-option MCQs from the TNPSC question bank. Answers are revealed together at the end.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
         <button class="btn primary" type="button" data-act="start-mock" data-id="${esc(m.id)}">Start simulated mock test →</button>
         <button class="btn" type="button" data-act="go" data-page="mock">← Back to mock tests</button>
@@ -2476,20 +2589,21 @@ function renderQaList(){
     ? items.filter(x => x.q.toLowerCase().includes(q) || x.answer.toLowerCase().includes(q) || x.source.toLowerCase().includes(q))
     : items;
   if(filtered.length === 0){
-    return `<div class="card"><p class="muted" style="margin:0">No matching questions found in ${esc(notesSubject)}.</p></div>`;
+    return `<div class="card"><p class="muted" style="margin:0">No matching questions found in ${esc(notesSubject)}. Try a shorter Tamil or English word.</p></div>`;
   }
   const shown = filtered.slice(0, libraryLimit);
   return `
+    <p class="muted" style="font-size:13px;margin:0 0 12px">Showing <b>${shown.length}</b> of <b>${filtered.length}</b> study notes in ${esc(notesSubject)}</p>
     ${shown.map(item => `
       <div class="note-item">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap">
           <span class="pill">${esc(item.id)}</span>
-          ${item.o.length===4 ? '<span class="pill">4-Option MCQ</span>' : '<span class="pill">Answer Recall</span>'}
+          ${item.o.length===4 ? '<span class="pill warm">4-Option MCQ</span>' : '<span class="pill">Short Note</span>'}
         </div>
-        <div style="font-weight:700;margin-bottom:6px">${esc(item.q)}</div>
-        ${item.o.length === 4 ? `<div class="muted" style="font-size:13px;margin-bottom:6px">${item.o.map((opt, idx) => `${String.fromCharCode(65+idx)}) ${esc(opt)}`).join(' &nbsp;·&nbsp; ')}</div>` : ''}
-        <div style="font-size:13px;color:var(--green)"><b>Answer:</b> ${esc(item.answer)}</div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px">
+        <div style="font-weight:700;color:var(--navy);font-size:16px;line-height:1.5;margin-bottom:8px">${esc(item.q)}</div>
+        ${item.o.length === 4 ? `<div class="muted" style="font-size:13px;margin-bottom:8px;line-height:1.5">${item.o.map((opt, idx) => `<span><b>${String.fromCharCode(65+idx)})</b> ${esc(opt)}</span>`).join(' &nbsp;·&nbsp; ')}</div>` : ''}
+        <div class="note-ans"><b>Answer:</b> ${esc(item.answer)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px">
           <span class="muted" style="font-size:12px">${item.source ? esc(item.source) : ''}</span>
           <a class="btn small" href="${reportIssueHref(item, notesSubject)}" target="_blank" rel="noopener">Report wrong question</a>
         </div>
@@ -2520,11 +2634,14 @@ function materials(){
     const loaded = !!questionCache[notesSubject];
     if(!loaded) ensureSubjectQuestions(notesSubject);
     return `
-      ${head('DRIVE QUESTION BANK','Question & Answer Library','Browse and search every question from your Google Drive files.', `<button class="btn" type="button" data-act="set-material-tab" data-tab="overview">← Back</button>`)}
+      ${head('STUDY MATERIALS','Q&A Reading Notes','Read topic questions & answers calmly at your own pace, without any timer.', `<button class="btn" type="button" data-act="set-material-tab" data-tab="overview">← Back to Materials</button>`)}
       <div class="tabs">
-        ${SUBJECTS.map(s => `<button class="tab ${notesSubject===s.name?'active':''}" type="button" data-act="lib-subj" data-subj="${esc(s.name)}">${esc(s.name)}</button>`).join('')}
+        ${SUBJECTS.map(s => `<button class="tab ${notesSubject===s.name?'active':''}" type="button" data-act="lib-subj" data-subj="${esc(s.name)}">${esc(s.name.split(' (')[0])}</button>`).join('')}
       </div>
-      <div class="field" style="max-width:460px;margin:0 0 16px"><input id="qaSearch" value="${esc(librarySearch)}" placeholder="Search Tamil / English questions or answers..."></div>
+      <div class="field" style="max-width:480px;margin:0 0 14px">
+        <label for="qaSearch">Search notes in ${esc(notesSubject.split(' (')[0])}</label>
+        <input id="qaSearch" value="${esc(librarySearch)}" placeholder="Type a keyword in Tamil or English...">
+      </div>
       <div id="qaList">${loaded ? renderQaList() : `<div class="card"><p class="muted" style="margin:0">Loading ${esc(notesSubject)}...</p></div>`}</div>
     `;
   }
@@ -2532,13 +2649,13 @@ function materials(){
   if(materialTab === 'dataset'){
     const subs = questionSummary.subjects || [];
     return `
-      ${head('DRIVE DATASET','Subject-wise Question Counts',`${questionSummary.totalQuestions} total questions (${questionSummary.totalMcq} with 4 options, ${questionSummary.totalQuestions - questionSummary.totalMcq} answer recall).`, `<button class="btn" type="button" data-act="set-material-tab" data-tab="overview">← Back</button>`)}
+      ${head('STUDY MATERIALS','Subject-wise Question Bank',`${questionSummary.totalQuestions} total questions (${questionSummary.totalMcq} 4-option MCQs and ${questionSummary.totalQuestions - questionSummary.totalMcq} quick recall notes).`, `<button class="btn" type="button" data-act="set-material-tab" data-tab="overview">← Back to Materials</button>`)}
       <div class="card">
         <div class="topic-list">
           ${subs.map(s => `
             <button class="topic" type="button" data-act="pick-subject" data-subj="${esc(s.name)}">
-              <span><b>${esc(s.name)}</b><br><small class="muted">${s.mcqCount} 4-option MCQs · ${s.flashcardCount} answer recall · ${s.playlists.map(p=>p.name).join(', ')}</small></span>
-              <b>${s.total} Qs</b>
+              <span><b>${esc(s.name)}</b><br><small class="muted">${s.mcqCount} 4-option MCQs · ${s.flashcardCount} recall notes · ${s.playlists.map(p=>p.name).join(', ')}</small></span>
+              <span class="pill warm">${s.total} Qs</span>
             </button>
           `).join('')}
         </div>
@@ -2548,18 +2665,18 @@ function materials(){
 
   if(materialTab === 'saved'){
     return `
-      ${head('LEARNING LIBRARY','Saved revision',`${state.bookmarks.length} bookmarked question(s) for quick review.`, `<button class="btn" type="button" data-act="set-material-tab" data-tab="overview">← Back</button>`)}
+      ${head('STUDY MATERIALS','Saved Questions & Bookmarks',`${state.bookmarks.length} bookmarked question(s) saved for fast exam revision.`, `<button class="btn" type="button" data-act="set-material-tab" data-tab="overview">← Back to Materials</button>`)}
       ${state.bookmarks.length === 0
-        ? `<div class="card"><p class="muted">No questions bookmarked yet. Click <b>Bookmark</b> during any practice session to save questions here.</p><button class="btn primary" type="button" data-act="go" data-page="practice">Start practice →</button></div>`
+        ? `<div class="card"><p class="muted">You haven't saved any questions yet. Tap <b>Save note</b> during practice to bookmark tricky questions here.</p><button class="btn primary" type="button" data-act="go" data-page="practice">Start practice →</button></div>`
         : state.bookmarks.map(b => `
           <div class="note-item">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px">
-              <span class="pill">${esc(b.subject)} · ${esc(b.id)}</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px">
+              <span class="pill warm">${esc(b.subject)} · ${esc(b.id)}</span>
               <button class="btn small danger" type="button" data-act="remove-bookmark" data-id="${esc(b.id)}">Remove</button>
             </div>
-            <div style="font-weight:700;margin-bottom:6px">${esc(b.q)}</div>
-            <div style="font-size:13px;color:var(--green)"><b>Answer:</b> ${esc((b.o && b.o.length===4) ? b.o[b.a] : (b.answer || ''))}</div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px">
+            <div style="font-weight:700;color:var(--navy);font-size:16px;margin-bottom:8px">${esc(b.q)}</div>
+            <div class="note-ans"><b>Answer:</b> ${esc((b.o && b.o.length===4) ? b.o[b.a] : (b.answer || ''))}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px">
               <span class="muted" style="font-size:12px">${b.source ? esc(b.source) : ''}</span>
               <a class="btn small" href="${reportIssueHref(b, b.subject)}" target="_blank" rel="noopener">Report wrong question</a>
             </div>
@@ -2570,13 +2687,13 @@ function materials(){
   }
 
   return `
-    ${head('DRIVE LIBRARY','Study materials & Question Bank','All questions come directly from your Google Drive TNPSC folder.')}
+    ${head('LEARNING SPACE','Study materials','Read topic notes, review saved questions, and explore all 8 subjects without timer pressure.')}
     <div class="grid mode-grid">
-      <div class="card"><div class="feature-icon">${svgIcon('book-open',18)}</div><h3>Q&amp;A Reference Library</h3><p class="muted">Browse &amp; search all ${questionSummary.totalQuestions || ''} Drive questions and answers by subject.</p><button class="btn" type="button" data-act="set-material-tab" data-tab="notes">Browse Q&amp;As →</button></div>
-      <div class="card"><div class="feature-icon">${svgIcon('bookmark',18)}</div><h3>Saved revision</h3><p class="muted">${state.bookmarks.length} bookmarked question(s) ready for review.</p><button class="btn" type="button" data-act="set-material-tab" data-tab="saved">View saved items →</button></div>
-      <div class="card"><div class="feature-icon">${svgIcon('bar-chart',18)}</div><h3>Drive dataset breakdown</h3><p class="muted">Exact question counts, playlists, and 4-option MCQ status across all 8 subjects.</p><button class="btn" type="button" data-act="set-material-tab" data-tab="dataset">View breakdown →</button></div>
+      <div class="card"><div class="feature-icon">${svgIcon('book-open',18)}</div><h3>Q&amp;A Reading Library</h3><p class="muted">Search and read all ${questionSummary.totalQuestions || ''} questions &amp; answers calmly by subject.</p><button class="btn primary" type="button" data-act="set-material-tab" data-tab="notes">Read Q&amp;A Notes →</button></div>
+      <div class="card"><div class="feature-icon">${svgIcon('bookmark',18)}</div><h3>Saved revision notes</h3><p class="muted">${state.bookmarks.length} bookmarked question(s) ready for last-minute revision.</p><button class="btn" type="button" data-act="set-material-tab" data-tab="saved">View saved notes →</button></div>
+      <div class="card"><div class="feature-icon">${svgIcon('bar-chart',18)}</div><h3>Subject coverage &amp; topics</h3><p class="muted">See exact MCQ and recall counts across all 8 TNPSC subjects.</p><button class="btn" type="button" data-act="set-material-tab" data-tab="dataset">View subjects →</button></div>
     </div>
-    <p class="muted" style="font-size:12px;margin-top:18px">Not affiliated with TNPSC. Sources: Telegram study channels, YouTube educators, AI tools, cleared candidates &amp; <a href="https://www.tnpsc.gov.in/" target="_blank" rel="noopener">tnpsc.gov.in</a>.</p>
+    <p class="muted" style="font-size:12px;margin-top:18px">Not affiliated with TNPSC. Questions are compiled from Telegram study channels, YouTube educators, AI tools, candidates who cleared exams &amp; <a href="https://www.tnpsc.gov.in/" target="_blank" rel="noopener">tnpsc.gov.in</a>.</p>
   `;
 }
 
