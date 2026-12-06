@@ -84,7 +84,7 @@ impl Config {
             .ok()
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "sqlite://tnpschub.db?mode=rwc".to_string());
+            .unwrap_or_else(|| "postgres://postgres@127.0.0.1:5432/tnpschub".to_string());
 
         let session_secret = match non_placeholder(
             env::var("SESSION_SECRET").ok(),

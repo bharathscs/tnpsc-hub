@@ -22,7 +22,7 @@ use rand::{rngs::OsRng as RandOsRng, Rng, RngCore};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::Sha256;
-use sqlx::{FromRow, SqlitePool};
+use sqlx::{FromRow, PgPool};
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
@@ -90,7 +90,7 @@ impl RateLimiter {
 
 #[derive(Clone)]
 pub struct AppState {
-    pub pool: SqlitePool,
+    pub pool: PgPool,
     pub config: Config,
     pub email: Arc<dyn EmailSender>,
     pub http: reqwest::Client,
@@ -511,19 +511,21 @@ async fn create_session_headers(state: &AppState, user_id: &str) -> Result<Heade
     let expires_at = now + SESSION_TTL_SECS;
     let session_id = Uuid::new_v4().to_string();
 
-    let _ = sqlx::query("DELETE FROM sessions WHERE expires_at <= ?")
+    let _ = sqlx::query("DELETE FROM sessions WHERE expires_at <= $1")
         .bind(now)
         .execute(&state.pool)
         .await;
 
-    sqlx::query("INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
-        .bind(&session_id)
-        .bind(user_id)
-        .bind(expires_at)
-        .bind(now)
-        .execute(&state.pool)
-        .await
-        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
+    sqlx::query(
+        "INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES ($1, $2, $3, $4)",
+    )
+    .bind(&session_id)
+    .bind(user_id)
+    .bind(expires_at)
+    .bind(now)
+    .execute(&state.pool)
+    .await
+    .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
 
     let token = sign_session(
         &state.config.session_secret,
@@ -548,7 +550,7 @@ async fn require_user_id(headers: &HeaderMap, state: &AppState) -> Result<String
     let claims = extract_session_claims(headers, &state.config.session_secret)
         .ok_or_else(|| ApiError::unauthorized("Please log in to continue"))?;
     let exists: Option<String> = sqlx::query_scalar(
-        "SELECT id FROM sessions WHERE id = ? AND user_id = ? AND expires_at > ?",
+        "SELECT id FROM sessions WHERE id = $1 AND user_id = $2 AND expires_at > $3",
     )
     .bind(&claims.session_id)
     .bind(&claims.user_id)
@@ -564,10 +566,10 @@ async fn require_user_id(headers: &HeaderMap, state: &AppState) -> Result<String
 }
 
 async fn load_user_and_progress(
-    pool: &SqlitePool,
+    pool: &PgPool,
     user_id: &str,
 ) -> Result<(PublicUser, Option<Value>), ApiError> {
-    let user = sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE id = ?")
+    let user = sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE id = $1")
         .bind(user_id)
         .fetch_optional(pool)
         .await
@@ -575,7 +577,7 @@ async fn load_user_and_progress(
         .ok_or_else(|| ApiError::unauthorized("Account not found"))?;
 
     let progress_raw: Option<String> =
-        sqlx::query_scalar("SELECT state_json FROM user_progress WHERE user_id = ?")
+        sqlx::query_scalar("SELECT state_json FROM user_progress WHERE user_id = $1")
             .bind(user_id)
             .fetch_optional(pool)
             .await
@@ -636,7 +638,7 @@ pub async fn register_request_otp(
     let now = now_unix();
     let generic_msg = "If this email is available, we have sent a 6-digit verification code.";
 
-    if sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE email = ?")
+    if sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE email = $1")
         .bind(&email)
         .fetch_optional(&state.pool)
         .await
@@ -666,14 +668,14 @@ pub async fn register_request_otp(
     let otp_id = Uuid::new_v4().to_string();
     let expires_at = now + OTP_TTL_SECS;
 
-    sqlx::query("DELETE FROM email_otps WHERE email = ?")
+    sqlx::query("DELETE FROM email_otps WHERE email = $1")
         .bind(&email)
         .execute(&state.pool)
         .await
         .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
 
     sqlx::query(
-        "INSERT INTO email_otps (id, email, name, password_hash, otp_hash, attempts, expires_at, created_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?)",
+        "INSERT INTO email_otps (id, email, name, password_hash, otp_hash, attempts, expires_at, created_at) VALUES ($1, $2, $3, $4, $5, 0, $6, $7)",
     )
     .bind(&otp_id)
     .bind(&email)
@@ -687,7 +689,7 @@ pub async fn register_request_otp(
     .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
 
     if let Err(err) = state.email.send_otp(&email, &name, &otp).await {
-        let _ = sqlx::query("DELETE FROM email_otps WHERE id = ?")
+        let _ = sqlx::query("DELETE FROM email_otps WHERE id = $1")
             .bind(&otp_id)
             .execute(&state.pool)
             .await;
@@ -754,7 +756,7 @@ pub async fn register_verify_otp(
     let invalid_otp_msg = "Invalid or expired verification code. Please check the code or request a new one.";
     let now = now_unix();
     let row = sqlx::query_as::<_, OtpRow>(
-        "SELECT id, name, password_hash, otp_hash, attempts, expires_at FROM email_otps WHERE email = ? ORDER BY created_at DESC LIMIT 1",
+        "SELECT id, name, password_hash, otp_hash, attempts, expires_at FROM email_otps WHERE email = $1 ORDER BY created_at DESC LIMIT 1",
     )
     .bind(&email)
     .fetch_optional(&state.pool)
@@ -763,7 +765,7 @@ pub async fn register_verify_otp(
     .ok_or_else(|| ApiError::bad_request(invalid_otp_msg))?;
 
     if row.expires_at <= now {
-        let _ = sqlx::query("DELETE FROM email_otps WHERE id = ?")
+        let _ = sqlx::query("DELETE FROM email_otps WHERE id = $1")
             .bind(&row.id)
             .execute(&state.pool)
             .await;
@@ -771,7 +773,7 @@ pub async fn register_verify_otp(
     }
 
     if row.attempts >= OTP_MAX_ATTEMPTS {
-        let _ = sqlx::query("DELETE FROM email_otps WHERE id = ?")
+        let _ = sqlx::query("DELETE FROM email_otps WHERE id = $1")
             .bind(&row.id)
             .execute(&state.pool)
             .await;
@@ -782,7 +784,7 @@ pub async fn register_verify_otp(
 
     let candidate_hash = hash_otp(&state.config.session_secret, &email, otp)?;
     if !const_time_eq(candidate_hash.as_bytes(), row.otp_hash.as_bytes()) {
-        sqlx::query("UPDATE email_otps SET attempts = attempts + 1 WHERE id = ?")
+        sqlx::query("UPDATE email_otps SET attempts = attempts + 1 WHERE id = $1")
             .bind(&row.id)
             .execute(&state.pool)
             .await
@@ -790,13 +792,13 @@ pub async fn register_verify_otp(
         return Err(ApiError::bad_request(invalid_otp_msg));
     }
 
-    let existing: Option<String> = sqlx::query_scalar("SELECT id FROM users WHERE email = ?")
+    let existing: Option<String> = sqlx::query_scalar("SELECT id FROM users WHERE email = $1")
         .bind(&email)
         .fetch_optional(&state.pool)
         .await
         .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
     if existing.is_some() {
-        let _ = sqlx::query("DELETE FROM email_otps WHERE email = ?")
+        let _ = sqlx::query("DELETE FROM email_otps WHERE email = $1")
             .bind(&email)
             .execute(&state.pool)
             .await;
@@ -805,7 +807,7 @@ pub async fn register_verify_otp(
 
     let user_id = Uuid::new_v4().to_string();
     sqlx::query(
-        "INSERT INTO users (id, name, email, password_hash, email_verified, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)",
+        "INSERT INTO users (id, name, email, password_hash, email_verified, created_at, updated_at) VALUES ($1, $2, $3, $4, 1, $5, $6)",
     )
     .bind(&user_id)
     .bind(&row.name)
@@ -817,7 +819,7 @@ pub async fn register_verify_otp(
     .await
     .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
 
-    let _ = sqlx::query("DELETE FROM email_otps WHERE email = ?")
+    let _ = sqlx::query("DELETE FROM email_otps WHERE email = $1")
         .bind(&email)
         .execute(&state.pool)
         .await;
@@ -870,7 +872,7 @@ pub async fn login(
         ));
     }
 
-    let user = sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE email = ?")
+    let user = sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE email = $1")
         .bind(&email)
         .fetch_optional(&state.pool)
         .await
@@ -910,7 +912,7 @@ pub async fn logout(
     verify_same_origin(&req_headers, &state.config)?;
     if let Some(claims) = extract_session_claims(&req_headers, &state.config.session_secret) {
         verify_csrf_double_submit(&req_headers, &state.config)?;
-        let _ = sqlx::query("DELETE FROM sessions WHERE id = ?")
+        let _ = sqlx::query("DELETE FROM sessions WHERE id = $1")
             .bind(&claims.session_id)
             .execute(&state.pool)
             .await;
@@ -938,12 +940,12 @@ pub async fn google_start(State(state): State<Arc<AppState>>) -> Response {
 
     let oauth_state = random_hex_token(24);
     let now = now_unix();
-    let _ = sqlx::query("DELETE FROM oauth_states WHERE expires_at <= ?")
+    let _ = sqlx::query("DELETE FROM oauth_states WHERE expires_at <= $1")
         .bind(now)
         .execute(&state.pool)
         .await;
 
-    if let Err(e) = sqlx::query("INSERT INTO oauth_states (state, expires_at) VALUES (?, ?)")
+    if let Err(e) = sqlx::query("INSERT INTO oauth_states (state, expires_at) VALUES ($1, $2)")
         .bind(&oauth_state)
         .bind(now + 600)
         .execute(&state.pool)
@@ -1050,7 +1052,7 @@ pub async fn google_callback(
 
     let now = now_unix();
     let stored_exp: Option<i64> =
-        match sqlx::query_scalar("SELECT expires_at FROM oauth_states WHERE state = ?")
+        match sqlx::query_scalar("SELECT expires_at FROM oauth_states WHERE state = $1")
             .bind(&oauth_state)
             .fetch_optional(&state.pool)
             .await
@@ -1062,7 +1064,7 @@ pub async fn google_callback(
             }
         };
 
-    let _ = sqlx::query("DELETE FROM oauth_states WHERE state = ?")
+    let _ = sqlx::query("DELETE FROM oauth_states WHERE state = $1")
         .bind(&oauth_state)
         .execute(&state.pool)
         .await;
@@ -1153,7 +1155,7 @@ pub async fn google_callback(
         .unwrap_or(fallback_name);
 
     let existing = sqlx::query_as::<_, UserRow>(
-        "SELECT * FROM users WHERE google_sub = ? OR email = ? LIMIT 1",
+        "SELECT * FROM users WHERE google_sub = $1 OR email = $2 LIMIT 1",
     )
     .bind(&info.sub)
     .bind(&email)
@@ -1163,7 +1165,7 @@ pub async fn google_callback(
     let (user_id, is_new) = match existing {
         Ok(Some(u)) => {
             if let Err(e) = sqlx::query(
-                "UPDATE users SET google_sub = ?, email_verified = 1, updated_at = ? WHERE id = ?",
+                "UPDATE users SET google_sub = $1, email_verified = 1, updated_at = $2 WHERE id = $3",
             )
             .bind(&info.sub)
             .bind(now)
@@ -1179,7 +1181,7 @@ pub async fn google_callback(
         Ok(None) => {
             let new_id = Uuid::new_v4().to_string();
             if let Err(e) = sqlx::query(
-                "INSERT INTO users (id, name, email, google_sub, email_verified, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)",
+                "INSERT INTO users (id, name, email, google_sub, email_verified, created_at, updated_at) VALUES ($1, $2, $3, $4, 1, $5, $6)",
             )
             .bind(&new_id)
             .bind(&display_name)
@@ -1265,7 +1267,7 @@ pub async fn update_profile(
     let language = require_allowed(&input.language, ALLOWED_LANGUAGES, "language")?;
 
     let now = now_unix();
-    let existing = sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE id = ?")
+    let existing = sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE id = $1")
         .bind(&user_id)
         .fetch_optional(&state.pool)
         .await
@@ -1282,7 +1284,7 @@ pub async fn update_profile(
     };
 
     sqlx::query(
-        "UPDATE users SET name = ?, exam = ?, qualification = ?, status = ?, shift = ?, daily_time = ?, language = ?, updated_at = ? WHERE id = ?",
+        "UPDATE users SET name = $1, exam = $2, qualification = $3, status = $4, shift = $5, daily_time = $6, language = $7, updated_at = $8 WHERE id = $9",
     )
     .bind(&name)
     .bind(exam)
@@ -1390,7 +1392,7 @@ pub async fn update_progress(
 
     let now = now_unix();
     sqlx::query(
-        "INSERT INTO user_progress (user_id, state_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET state_json = excluded.state_json, updated_at = excluded.updated_at",
+        "INSERT INTO user_progress (user_id, state_json, updated_at) VALUES ($1, $2, $3) ON CONFLICT(user_id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_at = EXCLUDED.updated_at",
     )
     .bind(&user_id)
     .bind(&raw)
@@ -1409,7 +1411,7 @@ pub async fn delete_account(
     let user_id = require_user_id(&headers, &state).await?;
     verify_csrf_double_submit(&headers, &state.config)?;
 
-    let email: Option<String> = sqlx::query_scalar("SELECT email FROM users WHERE id = ?")
+    let email: Option<String> = sqlx::query_scalar("SELECT email FROM users WHERE id = $1")
         .bind(&user_id)
         .fetch_optional(&state.pool)
         .await
@@ -1421,27 +1423,27 @@ pub async fn delete_account(
         .await
         .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
 
-    sqlx::query("DELETE FROM sessions WHERE user_id = ?")
+    sqlx::query("DELETE FROM sessions WHERE user_id = $1")
         .bind(&user_id)
         .execute(&mut *tx)
         .await
         .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
 
-    sqlx::query("DELETE FROM user_progress WHERE user_id = ?")
+    sqlx::query("DELETE FROM user_progress WHERE user_id = $1")
         .bind(&user_id)
         .execute(&mut *tx)
         .await
         .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
 
     if let Some(em) = email {
-        sqlx::query("DELETE FROM email_otps WHERE email = ?")
+        sqlx::query("DELETE FROM email_otps WHERE email = $1")
             .bind(em)
             .execute(&mut *tx)
             .await
             .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
     }
 
-    sqlx::query("DELETE FROM users WHERE id = ?")
+    sqlx::query("DELETE FROM users WHERE id = $1")
         .bind(&user_id)
         .execute(&mut *tx)
         .await

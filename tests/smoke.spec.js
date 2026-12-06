@@ -2,49 +2,49 @@ const { test, expect } = require('/usr/share/nodejs/@playwright/test');
 const { execFileSync } = require('child_process');
 const crypto = require('crypto');
 
-const DB_PATH = '/tmp/tnpschub_pw.db';
+const PG_URL = process.env.PW_PG_URL || 'postgres://postgres@127.0.0.1:5432/tnpschub_test';
+const PG_SCHEMA = 'pw_e2e';
+const SESSION_SECRET = 'playwright-test-secret-key-at-least-32-bytes';
+
+function runPgSql(sql) {
+  execFileSync('psql', [PG_URL, '-v', 'ON_ERROR_STOP=1', '-c', `SET search_path TO ${PG_SCHEMA}; ${sql}`], {
+    stdio: 'pipe'
+  });
+}
+
+function sqlLit(str) {
+  return `'${String(str).replace(/'/g, "''")}'`;
+}
+
+function hashArgon2(password) {
+  return execFileSync(
+    'python3',
+    ['-c', 'import sys; from argon2 import PasswordHasher; print(PasswordHasher().hash(sys.argv[1]), end="")', password],
+    { encoding: 'utf8' }
+  );
+}
 
 function seedVerifiedUser(email, name, password) {
   const id = crypto.randomUUID();
-  const py = `
-import sqlite3, time
-from argon2 import PasswordHasher
-ph = PasswordHasher()
-h = ph.hash(${JSON.stringify(password)})
-now = int(time.time())
-conn = sqlite3.connect(${JSON.stringify(DB_PATH)}, timeout=10)
-conn.execute(
-  "INSERT INTO users (id, email, name, password_hash, email_verified, exam, qualification, status, shift, daily_time, language, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 'Group 4', 'Graduate', 'Working', 'Morning', '1 hour', 'Tamil', ?, ?)",
-  (${JSON.stringify(id)}, ${JSON.stringify(email)}, ${JSON.stringify(name)}, h, now, now)
-)
-conn.commit()
-conn.close()
-`;
-  execFileSync('python3', ['-c', py], { stdio: 'inherit' });
+  const pwHash = hashArgon2(password);
+  const now = Math.floor(Date.now() / 1000);
+  runPgSql(
+    `INSERT INTO users (id, email, name, password_hash, email_verified, exam, qualification, status, shift, daily_time, language, created_at, updated_at)
+     VALUES (${sqlLit(id)}, ${sqlLit(email.trim().toLowerCase())}, ${sqlLit(name)}, ${sqlLit(pwHash)}, 1, 'Group 4', 'Graduate', 'Working', 'Morning', '1 hour', 'Tamil', ${now}, ${now});`
+  );
 }
-
-const SESSION_SECRET = 'playwright-test-secret-key-at-least-32-bytes';
 
 function seedSignupOtp(email, name, password, otpCode) {
   const otpId = crypto.randomUUID();
   const cleanEmail = email.trim().toLowerCase();
+  const pwHash = hashArgon2(password);
   const otpHash = crypto.createHmac('sha256', SESSION_SECRET).update(`${cleanEmail}:${otpCode}`).digest('hex');
-  const py = `
-import sqlite3, time
-from argon2 import PasswordHasher
-ph = PasswordHasher()
-pw_hash = ph.hash(${JSON.stringify(password)})
-now = int(time.time())
-conn = sqlite3.connect(${JSON.stringify(DB_PATH)}, timeout=10)
-conn.execute("DELETE FROM email_otps WHERE email = ?", (${JSON.stringify(cleanEmail)},))
-conn.execute(
-  "INSERT INTO email_otps (id, email, name, password_hash, otp_hash, attempts, expires_at, created_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?)",
-  (${JSON.stringify(otpId)}, ${JSON.stringify(cleanEmail)}, ${JSON.stringify(name)}, pw_hash, ${JSON.stringify(otpHash)}, now + 600, now)
-)
-conn.commit()
-conn.close()
-`;
-  execFileSync('python3', ['-c', py], { stdio: 'inherit' });
+  const now = Math.floor(Date.now() / 1000);
+  runPgSql(
+    `DELETE FROM email_otps WHERE email = ${sqlLit(cleanEmail)};
+     INSERT INTO email_otps (id, email, name, password_hash, otp_hash, attempts, expires_at, created_at)
+     VALUES (${sqlLit(otpId)}, ${sqlLit(cleanEmail)}, ${sqlLit(name)}, ${sqlLit(pwHash)}, ${sqlLit(otpHash)}, 0, ${now + 600}, ${now});`
+  );
 }
 
 function attachConsoleErrorTrap(page) {

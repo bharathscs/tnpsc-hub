@@ -406,7 +406,7 @@ async fn main() {
     let cfg = Config::from_env();
     let pool = db::init_pool(&cfg.database_url)
         .await
-        .expect("Failed to initialize SQLite database");
+        .expect("Failed to initialize PostgreSQL database");
 
     let questions = Arc::new(
         QuestionStore::load_from_dir("questions").expect("Failed to load questions/*.json"),
@@ -481,15 +481,22 @@ mod tests {
         }
     }
 
+    fn test_pg_url() -> String {
+        std::env::var("TEST_DATABASE_URL")
+            .unwrap_or_else(|_| "postgres://postgres@127.0.0.1:5432/tnpschub_test".to_string())
+    }
+
     async fn test_app_with_urls(
         google_token_url: String,
         google_userinfo_url: String,
     ) -> (Router, Arc<MockEmailSender>) {
-        let pool = db::init_pool("sqlite::memory:").await.unwrap();
+        let db_url = test_pg_url();
+        let schema = format!("test_{}", uuid::Uuid::new_v4().simple());
+        let pool = db::init_test_pool(&db_url, &schema).await.unwrap();
         let cfg = Config {
             port: 8080,
             app_base_url: "http://localhost:8080".to_string(),
-            database_url: "sqlite::memory:".to_string(),
+            database_url: db_url,
             session_secret: b"super-secret-test-key-32-bytes-long".to_vec(),
             smtp_host: "smtp.gmail.com".to_string(),
             smtp_port: 587,
@@ -1149,11 +1156,13 @@ mod tests {
 
     #[tokio::test]
     async fn unconfigured_auth_hides_internal_details() {
-        let pool = db::init_pool("sqlite::memory:").await.unwrap();
+        let db_url = test_pg_url();
+        let schema = format!("test_{}", uuid::Uuid::new_v4().simple());
+        let pool = db::init_test_pool(&db_url, &schema).await.unwrap();
         let cfg = Config {
             port: 8080,
             app_base_url: "http://localhost:8080".to_string(),
-            database_url: "sqlite::memory:".to_string(),
+            database_url: db_url,
             session_secret: b"super-secret-test-key-32-bytes-long".to_vec(),
             smtp_host: "smtp.gmail.com".to_string(),
             smtp_port: 587,

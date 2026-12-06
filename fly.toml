@@ -10,7 +10,6 @@ primary_region = 'sin'
   dockerfile = 'Dockerfile'
 
 [env]
-  DATABASE_URL = 'sqlite:///data/tnpschub.db?mode=rwc'
   PORT = '8080'
   SMTP_HOST = 'smtp.gmail.com'
   SMTP_PORT = '587'
