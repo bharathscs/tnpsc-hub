@@ -171,15 +171,23 @@ test.describe('TNPSCHUB New UI E2E Suite', () => {
     await page.getByRole('button', { name: 'Submit' }).click();
     await expect(page.locator('main')).toContainText('Correct answer:');
 
-    // Resources page with 131 real Google Drive books
+    // Resources page with 6th–12th Book folders and separate Tamil & English mediums
     await page.locator('aside').getByRole('link', { name: /Resources/i }).click();
     await expect(page).toHaveURL(/\/resources$/);
     await expect(page.locator('main')).toContainText('of 131 resources');
+    await expect(page.getByRole('button', { name: /6th Book/i })).toBeVisible();
+    await page.getByRole('button', { name: /6th Book/i }).click();
+    await expect(page).toHaveURL(/\/resources\?class=6th(\+|%20)Std$/);
+    await expect(page.locator('main')).toContainText('Tamil Medium Books');
+    await expect(page.locator('main')).toContainText('English Medium Books');
     await expect(page.locator('a', { hasText: 'Open PDF' }).first()).toHaveAttribute('href', /drive\.google\.com|docs\.google\.com/);
-    await page.getByLabel('Filter by class').selectOption('10th Std');
-    await expect(page.locator('main')).toContainText('10th Tamil');
+    await page.getByRole('button', { name: /English Medium \(13\)/i }).click();
+    await expect(page.locator('section[aria-label="Tamil Medium Books"]')).toHaveCount(0);
+    await expect(page.locator('section[aria-label="English Medium Books"]')).toBeVisible();
     await page.locator('input[type="checkbox"]').first().check();
     await expect(page.locator('main')).toContainText('Completed 1 of 131');
+    await page.getByRole('button', { name: '← All Books' }).click();
+    await expect(page).toHaveURL(/\/resources$/);
 
     // Tests catalog -> Mock Test Runner -> Result
     await page.locator('aside').getByRole('link', { name: /MCQ & Tests/i }).click();
@@ -218,11 +226,15 @@ test.describe('TNPSCHUB New UI E2E Suite', () => {
     const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(mobileOverflow).toBe(false);
 
-    // Verify mobile Books link in bottom nav
+    // Verify mobile Books link in bottom nav + 6th Book mobile layout
     await page.locator('nav').last().getByRole('link', { name: /Books/i }).click();
     await expect(page).toHaveURL(/\/resources$/);
     const resOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(resOverflow).toBe(false);
+    await page.getByRole('button', { name: /6th Book/i }).click();
+    await expect(page.locator('main')).toContainText('Tamil Medium Books');
+    const innerOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(innerOverflow).toBe(false);
 
     // Mobile drawer -> Profile & Settings -> Delete account
     await page.getByRole('button', { name: 'Open menu' }).click();
