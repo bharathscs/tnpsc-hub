@@ -67,6 +67,9 @@ pub struct SubjectSummary {
 
 pub struct QuestionStore {
     pub by_subject: HashMap<String, Vec<PublicQuestion>>,
+    pub by_id: HashMap<String, PublicQuestion>,
+    pub ordered_mcqs: Vec<PublicQuestion>,
+    pub ordered_all: Vec<PublicQuestion>,
     pub summaries: Vec<SubjectSummary>,
     pub total_questions: usize,
     pub total_mcq: usize,
@@ -108,6 +111,9 @@ impl QuestionStore {
     pub fn load_from_dir(dir: impl AsRef<Path>) -> Result<Self, String> {
         let base = dir.as_ref();
         let mut by_subject = HashMap::new();
+        let mut by_id = HashMap::new();
+        let mut ordered_mcqs = Vec::new();
+        let mut ordered_all = Vec::new();
         let mut summaries = Vec::new();
         let mut total_questions = 0usize;
         let mut total_mcq = 0usize;
@@ -158,7 +164,7 @@ impl QuestionStore {
                     }
                 }
 
-                list.push(PublicQuestion {
+                let q_item = PublicQuestion {
                     id: item.id,
                     subject: subject_name.to_string(),
                     q: q_text,
@@ -168,7 +174,13 @@ impl QuestionStore {
                     playlist,
                     source: item.source_video_title.unwrap_or_default().trim().to_string(),
                     video_id: item.source_video_id.unwrap_or_default().trim().to_string(),
-                });
+                };
+                if is_mcq {
+                    ordered_mcqs.push(q_item.clone());
+                }
+                ordered_all.push(q_item.clone());
+                by_id.insert(q_item.id.clone(), q_item.clone());
+                list.push(q_item);
             }
 
             let subj_total = list.len();
@@ -199,6 +211,9 @@ impl QuestionStore {
 
         Ok(Self {
             by_subject,
+            by_id,
+            ordered_mcqs,
+            ordered_all,
             summaries,
             total_questions,
             total_mcq,

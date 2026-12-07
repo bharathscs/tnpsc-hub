@@ -3,6 +3,7 @@ mod config;
 mod db;
 mod email;
 mod questions;
+mod study;
 
 use auth::AppState;
 use axum::{
@@ -27,7 +28,6 @@ use std::{net::SocketAddr, sync::Arc};
 use tower_http::{compression::CompressionLayer, trace::TraceLayer};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
-const EMBEDDED_INDEX_HTML: &str = include_str!("../index.html");
 const EMBEDDED_OFFLINE_HTML: &str = include_str!("../offline.html");
 const EMBEDDED_MANIFEST: &str = include_str!("../manifest.webmanifest");
 const EMBEDDED_SW_JS: &str = include_str!("../sw.js");
@@ -92,6 +92,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
 
     Router::new()
         .route("/", get(serve_index))
+        .route("/assets/{*path}", get(serve_asset))
         .route("/exams/{slug}", get(serve_exam_page))
         .route("/robots.txt", get(serve_robots))
         .route("/sitemap.xml", get(serve_sitemap))
@@ -114,6 +115,18 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/me", get(auth::get_me).delete(auth::delete_account))
         .route("/api/me/profile", put(auth::update_profile))
         .route("/api/me/progress", put(auth::update_progress))
+        .route("/api/resources", get(study::get_resources))
+        .route("/api/resources/{id}/status", put(study::update_resource_status))
+        .route("/api/dashboard", get(study::get_dashboard))
+        .route("/api/tests", get(study::get_tests_catalog))
+        .route("/api/tests/submit", post(study::submit_test))
+        .route("/api/tests/attempts/{id}", get(study::get_attempt_by_id))
+        .route("/api/tests/{id}", get(study::get_test_by_id))
+        .route("/api/batch-questions", get(study::get_batch_questions))
+        .route("/api/daily", get(study::get_daily))
+        .route("/api/daily/answer", post(study::submit_daily_answer))
+        .route("/api/progress", get(study::get_progress_analytics))
+        .fallback(get(serve_spa_fallback))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             security_headers_middleware,
@@ -174,15 +187,77 @@ fn html_with_csp(raw: String, base: &str) -> Response {
 }
 
 async fn read_html_template() -> String {
-    tokio::fs::read_to_string("index.html")
-        .await
-        .unwrap_or_else(|_| EMBEDDED_INDEX_HTML.to_string())
+    for candidate in [
+        "frontend/dist/index.html",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/frontend/dist/index.html"),
+    ] {
+        if let Ok(s) = tokio::fs::read_to_string(candidate).await {
+            return s;
+        }
+    }
+    "<!DOCTYPE html><html><head><title>TNPSCHUB</title></head><body><div id=\"root\">Frontend bundle not built.</div></body></html>".to_string()
 }
 
 async fn serve_index(State(state): State<Arc<AppState>>) -> Response {
     let raw = read_html_template().await;
     let base = state.config.app_base_url.trim_end_matches('/');
     html_with_csp(raw, base)
+}
+
+async fn serve_spa_fallback(State(state): State<Arc<AppState>>, req: Request) -> Response {
+    if req.uri().path().starts_with("/api/") {
+        return (StatusCode::NOT_FOUND, Json(json!({ "error": "Not found" }))).into_response();
+    }
+    let raw = read_html_template().await;
+    let base = state.config.app_base_url.trim_end_matches('/');
+    html_with_csp(raw, base)
+}
+
+async fn serve_asset(Path(rel): Path<String>) -> Response {
+    let clean = rel.trim_start_matches('/');
+    let valid = !clean.is_empty()
+        && clean
+            .split('/')
+            .all(|seg| !seg.is_empty() && seg != "." && seg != ".." && !seg.contains('\\') && !seg.contains('\0'));
+    if !valid {
+        return (StatusCode::NOT_FOUND, "Not found").into_response();
+    }
+
+    let rel_disk = format!("frontend/dist/assets/{clean}");
+    let abs_disk = format!("{}/frontend/dist/assets/{clean}", env!("CARGO_MANIFEST_DIR"));
+    let bytes = match tokio::fs::read(&rel_disk).await {
+        Ok(b) => b,
+        Err(_) => match tokio::fs::read(&abs_disk).await {
+            Ok(b) => b,
+            Err(_) => return (StatusCode::NOT_FOUND, "Not found").into_response(),
+        },
+    };
+
+    let ctype = if clean.ends_with(".js") || clean.ends_with(".mjs") {
+        "application/javascript; charset=utf-8"
+    } else if clean.ends_with(".css") {
+        "text/css; charset=utf-8"
+    } else if clean.ends_with(".svg") {
+        "image/svg+xml"
+    } else if clean.ends_with(".png") {
+        "image/png"
+    } else if clean.ends_with(".woff2") {
+        "font/woff2"
+    } else if clean.ends_with(".json") {
+        "application/json; charset=utf-8"
+    } else {
+        "application/octet-stream"
+    };
+
+    (
+        StatusCode::OK,
+        [
+            (CONTENT_TYPE, ctype),
+            (CACHE_CONTROL, "public, max-age=31536000, immutable"),
+        ],
+        bytes,
+    )
+        .into_response()
 }
 
 async fn serve_exam_page(
@@ -195,11 +270,10 @@ async fn serve_exam_page(
     };
 
     let base = state.config.app_base_url.trim_end_matches('/');
-    let raw = read_html_template().await;
     let exam_url = format!("{base}/exams/{}", ex.slug);
     let exam_title = format!("TNPSC {} Syllabus & Exam Pattern — TNPSCHUB", ex.id);
     let exam_desc = format!(
-        "TNPSC {} ({}) — {}. Daily shift-aware study plan and practice questions on TNPSCHUB.",
+        "TNPSC {} ({}) — {}. Practice questions, Samacheer books and mock tests on TNPSCHUB.",
         ex.id, ex.pattern, ex.posts
     );
     let course_ld = json!({
@@ -228,44 +302,28 @@ async fn serve_exam_page(
         })
         .collect();
 
-    let ssr_syllabus = format!(
-        "<div class=\"card\" style=\"padding:28px\">\
-         <div class=\"eyebrow\">{}</div>\
-         <h1 style=\"color:var(--navy);margin:6px 0 8px\">TNPSC {} Syllabus &amp; Exam Pattern</h1>\
-         <p class=\"muted\">{}</p>\
+    let page_html = format!(
+        "<!DOCTYPE html><html lang=\"en\"><head>\
+         <meta charset=\"UTF-8\">\
+         <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
+         <title>{exam_title}</title>\
+         <meta name=\"description\" content=\"{exam_desc}\">\
+         <link rel=\"canonical\" href=\"{exam_url}\">\
+         <script type=\"application/ld+json\">{course_ld}</script>\
+         <style>body{{margin:0;background:#faf6ef;color:#16233f;font:15px/1.6 system-ui,sans-serif}}.wrap{{max-width:780px;margin:40px auto;padding:0 16px}}.card{{background:#fff;border-radius:16px;padding:28px;box-shadow:0 2px 10px rgba(16,26,48,.06)}}.btn{{display:inline-block;background:#16233f;color:#fff;padding:12px 20px;border-radius:12px;text-decoration:none;font-weight:700;margin-top:12px}}</style>\
+         </head><body><div class=\"wrap\"><div class=\"card\">\
+         <p style=\"font-size:12px;font-weight:700;color:#f5a623;margin:0\">{}</p>\
+         <h1 style=\"margin:6px 0 8px\">TNPSC {} Syllabus &amp; Exam Pattern</h1>\
+         <p style=\"color:#4b5563\">{}</p>\
          <p><b>Key posts:</b> {}</p>\
-         <a class=\"btn primary\" href=\"/\">Open Interactive {} Study Plan →</a>\
-         <h3 style=\"margin-top:20px\">Subject Question Bank Coverage</h3>\
+         <a class=\"btn\" href=\"/\">Open TNPSCHUB {} Portal →</a>\
+         <h3 style=\"margin-top:24px\">Subject Question Bank Coverage</h3>\
          <ul>{}</ul>\
-         </div>",
+         </div></div></body></html>",
         ex.pattern, ex.id, ex.overview, ex.posts, ex.id, subjects_html
     );
 
-    let customized = raw
-        .replace(
-            "<title>TNPSCHUB — Student Portal</title>",
-            &format!("<title>{exam_title}</title>"),
-        )
-        .replace(
-            "Crack TNPSC Group 1, 2, 2A, 4 and VAO with a shift-aware daily study plan, practice questions, mock tests, and progress tracking in Tamil, English or Tanglish.",
-            &exam_desc,
-        )
-        .replace(
-            "<link rel=\"canonical\" href=\"https://tnpschub.fly.dev/\">",
-            &format!("<link rel=\"canonical\" href=\"{exam_url}\">"),
-        )
-        .replace(
-            "{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"TNPSCHUB\",\"url\":\"https://tnpschub.fly.dev/\",\"description\":\"Shift-aware daily study plans, practice questions, and mock tests for TNPSC Group 1, 2, 2A, 4 and VAO in Tamil, English or Tanglish.\"}",
-            &course_ld,
-        )
-        .replace("<section id=\"landing\">", "<section id=\"landing\" class=\"hidden\">")
-        .replace("<section id=\"syllabus\" class=\"hidden\">", "<section id=\"syllabus\">")
-        .replace(
-            "<div class=\"container syllabus-page\" id=\"syllabusContent\"></div>",
-            &format!("<div class=\"container syllabus-page\" id=\"syllabusContent\">{ssr_syllabus}</div>"),
-        );
-
-    html_with_csp(customized, base)
+    html_with_csp(page_html, base)
 }
 
 async fn serve_robots(State(state): State<Arc<AppState>>) -> Response {
@@ -408,19 +466,24 @@ async fn main() {
         .await
         .expect("Failed to initialize PostgreSQL database");
 
+    let seeded_resources = study::seed_drive_resources(&pool, "data/drive_resources.json")
+        .await
+        .expect("Failed to seed Google Drive resources");
+
     let questions = Arc::new(
         QuestionStore::load_from_dir("questions").expect("Failed to load questions/*.json"),
     );
 
     let addr = SocketAddr::from(([0, 0, 0, 0], cfg.port));
     tracing::info!(
-        "TNPSCHUB Rust backend listening on http://{} (base_url={}, email_otp={}, google_signin={}, questions={}, mcq_4opt={})",
+        "TNPSCHUB Rust backend listening on http://{} (base_url={}, email_otp={}, google_signin={}, questions={}, mcq_4opt={}, drive_resources={})",
         addr,
         cfg.app_base_url,
         cfg.email_enabled(),
         cfg.google_enabled(),
         questions.total_questions,
-        questions.total_mcq
+        questions.total_mcq,
+        seeded_resources
     );
 
     let state = Arc::new(AppState {
@@ -493,6 +556,12 @@ mod tests {
         let db_url = test_pg_url();
         let schema = format!("test_{}", uuid::Uuid::new_v4().simple());
         let pool = db::init_test_pool(&db_url, &schema).await.unwrap();
+        study::seed_drive_resources(
+            &pool,
+            concat!(env!("CARGO_MANIFEST_DIR"), "/data/drive_resources.json"),
+        )
+        .await
+        .unwrap();
         let cfg = Config {
             port: 8080,
             app_base_url: "http://localhost:8080".to_string(),
@@ -1159,6 +1228,12 @@ mod tests {
         let db_url = test_pg_url();
         let schema = format!("test_{}", uuid::Uuid::new_v4().simple());
         let pool = db::init_test_pool(&db_url, &schema).await.unwrap();
+        study::seed_drive_resources(
+            &pool,
+            concat!(env!("CARGO_MANIFEST_DIR"), "/data/drive_resources.json"),
+        )
+        .await
+        .unwrap();
         let cfg = Config {
             port: 8080,
             app_base_url: "http://localhost:8080".to_string(),
@@ -1571,5 +1646,218 @@ mod tests {
                 .unwrap_or("");
             assert!(ct.contains(expected_ct), "path={path} ct={ct}");
         }
+    }
+
+    #[tokio::test]
+    async fn drive_resources_tests_daily_and_progress_flow() {
+        let (app, mailer) = test_app().await;
+
+        let _ = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/register/request-otp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({"name":"Priya Kumar","email":"priya@example.com","password":"password123"})
+                            .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let otp = mailer.last_otp().unwrap();
+        let verify_res = app
+            .clone()
+            .oneshot(
+                Request::post("/api/auth/register/verify-otp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({"email":"priya@example.com","otp":otp}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(verify_res.status(), StatusCode::CREATED);
+        let (cookie_header, csrf_token) = extract_cookies(&verify_res);
+
+        // 1. Google Drive Resources loaded from PostgreSQL
+        let res_list = app
+            .clone()
+            .oneshot(
+                Request::get("/api/resources")
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res_list.status(), StatusCode::OK);
+        let res_json = body_json(res_list).await;
+        assert_eq!(res_json["totalCount"], 131);
+        let first_id = res_json["items"][0]["id"].as_str().unwrap().to_string();
+
+        let upd_res = app
+            .clone()
+            .oneshot(
+                Request::put(format!("/api/resources/{first_id}/status"))
+                    .header("content-type", "application/json")
+                    .header(COOKIE, &cookie_header)
+                    .header("x-csrf-token", &csrf_token)
+                    .body(Body::from(json!({"completed": true, "saved": true}).to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(upd_res.status(), StatusCode::OK);
+        let upd_json = body_json(upd_res).await;
+        assert_eq!(upd_json["completed"], true);
+        assert_eq!(upd_json["saved"], true);
+
+        // 2. Fetch tests catalog & runner questions, submit mock test
+        let cat_res = app
+            .clone()
+            .oneshot(
+                Request::get("/api/tests")
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(cat_res.status(), StatusCode::OK);
+        let cat_json = body_json(cat_res).await;
+        assert!(!cat_json["practiceSets"].as_array().unwrap().is_empty());
+        assert!(!cat_json["mockTests"].as_array().unwrap().is_empty());
+
+        let mock_res = app
+            .clone()
+            .oneshot(
+                Request::get("/api/tests/g4-mock1")
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(mock_res.status(), StatusCode::OK);
+        let mock_json = body_json(mock_res).await;
+        let q0 = mock_json["questions"][0]["id"].as_str().unwrap().to_string();
+        let mut ans = serde_json::Map::new();
+        ans.insert(q0, json!(0));
+
+        let sub_res = app
+            .clone()
+            .oneshot(
+                Request::post("/api/tests/submit")
+                    .header("content-type", "application/json")
+                    .header(COOKIE, &cookie_header)
+                    .header("x-csrf-token", &csrf_token)
+                    .body(Body::from(
+                        json!({"testId":"g4-mock1","durationSec":95,"answers":ans}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(sub_res.status(), StatusCode::OK);
+        let sub_json = body_json(sub_res).await;
+        let attempt_id = sub_json["attemptId"].as_str().unwrap().to_string();
+
+        let att_res = app
+            .clone()
+            .oneshot(
+                Request::get(format!("/api/tests/attempts/{attempt_id}"))
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(att_res.status(), StatusCode::OK);
+
+        // 3. Batch Repeated Qs + Daily Questions + Progress analytics + Dashboard
+        let batch_res = app
+            .clone()
+            .oneshot(
+                Request::get("/api/batch-questions?limit=15")
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(batch_res.status(), StatusCode::OK);
+        let batch_json = body_json(batch_res).await;
+        assert_eq!(batch_json["items"].as_array().unwrap().len(), 15);
+
+        let daily_res = app
+            .clone()
+            .oneshot(
+                Request::get("/api/daily")
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(daily_res.status(), StatusCode::OK);
+        let daily_json = body_json(daily_res).await;
+        let dq0 = daily_json["questions"][0]["id"].as_str().unwrap().to_string();
+
+        let daily_ans = app
+            .clone()
+            .oneshot(
+                Request::post("/api/daily/answer")
+                    .header("content-type", "application/json")
+                    .header(COOKIE, &cookie_header)
+                    .header("x-csrf-token", &csrf_token)
+                    .body(Body::from(
+                        json!({"questionId":dq0,"selectedIdx":0}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(daily_ans.status(), StatusCode::OK);
+        let daily_ans_json = body_json(daily_ans).await;
+        assert_eq!(daily_ans_json["streakDays"], 1);
+
+        let prog_res = app
+            .clone()
+            .oneshot(
+                Request::get("/api/progress")
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(prog_res.status(), StatusCode::OK);
+        let prog_json = body_json(prog_res).await;
+        assert_eq!(prog_json["testsAttended"], 1);
+        assert_eq!(prog_json["recentTests"].as_array().unwrap().len(), 1);
+
+        let dash_res = app
+            .clone()
+            .oneshot(
+                Request::get("/api/dashboard")
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(dash_res.status(), StatusCode::OK);
+        let dash_json = body_json(dash_res).await;
+        assert_eq!(dash_json["testsAttended"], 1);
+        assert_eq!(dash_json["streakDays"], 1);
+
+        // 4. SPA fallback serves HTML for /dashboard and /resources
+        let spa_res = app
+            .oneshot(Request::get("/resources").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(spa_res.status(), StatusCode::OK);
     }
 }

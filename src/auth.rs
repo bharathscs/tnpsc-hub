@@ -51,8 +51,18 @@ const ALLOWED_QUALS: &[&str] = &[
 ];
 const ALLOWED_STATUSES: &[&str] = &["Student", "Working", "Full-time aspirant"];
 const ALLOWED_SHIFTS: &[&str] = &["Morning", "Evening", "Night shift", "Not applicable"];
-const ALLOWED_DAILY_TIMES: &[&str] = &["30 minutes", "1 hour", "2 hours"];
+const ALLOWED_DAILY_TIMES: &[&str] = &[
+    "30 min",
+    "1 hr",
+    "2 hrs",
+    "3 hrs",
+    "30 minutes",
+    "1 hour",
+    "2 hours",
+];
 const ALLOWED_LANGUAGES: &[&str] = &["Tamil", "English", "Tanglish"];
+const ALLOWED_LEVELS: &[&str] = &["Beginner", "Intermediate", "Advanced"];
+const ALLOWED_THEMES: &[&str] = &["light", "dark"];
 
 pub struct RateLimiter {
     buckets: Mutex<HashMap<String, Vec<i64>>>,
@@ -163,6 +173,11 @@ struct UserRow {
     shift: String,
     daily_time: String,
     language: String,
+    level: String,
+    theme: String,
+    notify_daily: bool,
+    notify_test: bool,
+    notify_announcements: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -178,6 +193,11 @@ pub struct PublicUser {
     pub shift: String,
     pub daily_time: String,
     pub language: String,
+    pub level: String,
+    pub theme: String,
+    pub notify_daily: bool,
+    pub notify_test: bool,
+    pub notify_announcements: bool,
     pub has_password: bool,
     pub has_google: bool,
 }
@@ -195,6 +215,11 @@ impl From<UserRow> for PublicUser {
             shift: r.shift,
             daily_time: r.daily_time,
             language: r.language,
+            level: r.level,
+            theme: r.theme,
+            notify_daily: r.notify_daily,
+            notify_test: r.notify_test,
+            notify_announcements: r.notify_announcements,
             has_password: r.password_hash.is_some(),
             has_google: r.google_sub.is_some(),
         }
@@ -211,7 +236,7 @@ struct OtpRow {
     expires_at: i64,
 }
 
-fn now_unix() -> i64 {
+pub fn now_unix() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -492,7 +517,7 @@ fn verify_same_origin(headers: &HeaderMap, config: &Config) -> Result<(), ApiErr
     Err(ApiError::forbidden("Forbidden cross-origin request"))
 }
 
-fn verify_csrf_double_submit(headers: &HeaderMap, config: &Config) -> Result<(), ApiError> {
+pub fn verify_csrf_double_submit(headers: &HeaderMap, config: &Config) -> Result<(), ApiError> {
     verify_same_origin(headers, config)?;
     let Some(cookie_csrf) = get_cookie_value(headers, CSRF_COOKIE_NAME) else {
         return Err(ApiError::forbidden("Missing CSRF verification token"));
@@ -546,7 +571,7 @@ async fn create_session_headers(state: &AppState, user_id: &str) -> Result<Heade
     Ok(headers)
 }
 
-async fn require_user_id(headers: &HeaderMap, state: &AppState) -> Result<String, ApiError> {
+pub async fn require_user_id(headers: &HeaderMap, state: &AppState) -> Result<String, ApiError> {
     let claims = extract_session_claims(headers, &state.config.session_secret)
         .ok_or_else(|| ApiError::unauthorized("Please log in to continue"))?;
     let exists: Option<String> = sqlx::query_scalar(
@@ -1248,9 +1273,14 @@ pub struct UpdateProfileInput {
     pub exam: String,
     pub qualification: Option<String>,
     pub status: Option<String>,
-    pub shift: String,
+    pub shift: Option<String>,
     pub daily_time: String,
-    pub language: String,
+    pub language: Option<String>,
+    pub level: Option<String>,
+    pub theme: Option<String>,
+    pub notify_daily: Option<bool>,
+    pub notify_test: Option<bool>,
+    pub notify_announcements: Option<bool>,
 }
 
 pub async fn update_profile(
@@ -1262,9 +1292,7 @@ pub async fn update_profile(
     verify_csrf_double_submit(&headers, &state.config)?;
     let name = validate_clean_name(&input.name, "Please enter a valid full name (1–80 characters)")?;
     let exam = require_allowed(&input.exam, ALLOWED_EXAMS, "exam")?;
-    let shift = require_allowed(&input.shift, ALLOWED_SHIFTS, "shift")?;
     let daily_time = require_allowed(&input.daily_time, ALLOWED_DAILY_TIMES, "dailyTime")?;
-    let language = require_allowed(&input.language, ALLOWED_LANGUAGES, "language")?;
 
     let now = now_unix();
     let existing = sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE id = $1")
@@ -1282,9 +1310,30 @@ pub async fn update_profile(
         Some(st) => require_allowed(st, ALLOWED_STATUSES, "status")?,
         None => existing.status.as_str(),
     };
+    let shift = match input.shift.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(sh) => require_allowed(sh, ALLOWED_SHIFTS, "shift")?,
+        None => existing.shift.as_str(),
+    };
+    let language = match input.language.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(lg) => require_allowed(lg, ALLOWED_LANGUAGES, "language")?,
+        None => existing.language.as_str(),
+    };
+    let level = match input.level.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(lv) => require_allowed(lv, ALLOWED_LEVELS, "level")?,
+        None => existing.level.as_str(),
+    };
+    let theme = match input.theme.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(th) => require_allowed(th, ALLOWED_THEMES, "theme")?,
+        None => existing.theme.as_str(),
+    };
+    let notify_daily = input.notify_daily.unwrap_or(existing.notify_daily);
+    let notify_test = input.notify_test.unwrap_or(existing.notify_test);
+    let notify_announcements = input
+        .notify_announcements
+        .unwrap_or(existing.notify_announcements);
 
     sqlx::query(
-        "UPDATE users SET name = $1, exam = $2, qualification = $3, status = $4, shift = $5, daily_time = $6, language = $7, updated_at = $8 WHERE id = $9",
+        "UPDATE users SET name = $1, exam = $2, qualification = $3, status = $4, shift = $5, daily_time = $6, language = $7, level = $8, theme = $9, notify_daily = $10, notify_test = $11, notify_announcements = $12, updated_at = $13 WHERE id = $14",
     )
     .bind(&name)
     .bind(exam)
@@ -1293,6 +1342,11 @@ pub async fn update_profile(
     .bind(shift)
     .bind(daily_time)
     .bind(language)
+    .bind(level)
+    .bind(theme)
+    .bind(notify_daily)
+    .bind(notify_test)
+    .bind(notify_announcements)
     .bind(now)
     .bind(&user_id)
     .execute(&state.pool)
@@ -1420,6 +1474,24 @@ pub async fn delete_account(
     let mut tx = state
         .pool
         .begin()
+        .await
+        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
+
+    sqlx::query("DELETE FROM test_attempts WHERE user_id = $1")
+        .bind(&user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
+
+    sqlx::query("DELETE FROM daily_attempts WHERE user_id = $1")
+        .bind(&user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
+
+    sqlx::query("DELETE FROM user_resource_status WHERE user_id = $1")
+        .bind(&user_id)
+        .execute(&mut *tx)
         .await
         .map_err(|e| ApiError::internal(format!("DB error: {e}")))?;
 

@@ -1,11 +1,10 @@
-const CACHE_NAME = 'tnpschub-shell-v1';
+const CACHE_NAME = 'tnpschub-shell-v2';
 const APP_SHELL = [
   '/',
   '/offline.html',
   '/manifest.webmanifest',
   '/icon-192.png',
-  '/icon-512.png',
-  '/api/questions/summary'
+  '/icon-512.png'
 ];
 
 self.addEventListener('install', event => {
@@ -30,12 +29,11 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache authentication or private account endpoints
-  if (url.pathname.startsWith('/api/auth') || url.pathname.startsWith('/api/me')) {
+  // Never cache live API responses except static question bank
+  if (url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/questions')) {
     return;
   }
 
-  // Public question bank & summary: network-first, cache fallback for offline study
   if (url.pathname.startsWith('/api/questions')) {
     event.respondWith(
       fetch(req)
@@ -51,25 +49,15 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Page navigations: network-first, falling back to cached home shell or offline fallback page
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
-        .then(res => {
-          if (res.ok && (url.pathname === '/' || url.pathname.startsWith('/exams/'))) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() =>
-          caches.match(req).then(hit => hit || caches.match('/').then(root => root || caches.match('/offline.html')))
-        )
+      fetch(req).catch(() =>
+        caches.match(req).then(hit => hit || caches.match('/').then(root => root || caches.match('/offline.html')))
+      )
     );
     return;
   }
 
-  // Static icons, manifest, etc.: cache-first
   event.respondWith(
     caches.match(req).then(hit => hit || fetch(req))
   );

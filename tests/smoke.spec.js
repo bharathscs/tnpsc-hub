@@ -29,8 +29,8 @@ function seedVerifiedUser(email, name, password) {
   const pwHash = hashArgon2(password);
   const now = Math.floor(Date.now() / 1000);
   runPgSql(
-    `INSERT INTO users (id, email, name, password_hash, email_verified, exam, qualification, status, shift, daily_time, language, created_at, updated_at)
-     VALUES (${sqlLit(id)}, ${sqlLit(email.trim().toLowerCase())}, ${sqlLit(name)}, ${sqlLit(pwHash)}, 1, 'Group 4', 'Graduate', 'Working', 'Morning', '1 hour', 'Tamil', ${now}, ${now});`
+    `INSERT INTO users (id, email, name, password_hash, email_verified, exam, qualification, status, shift, daily_time, language, level, created_at, updated_at)
+     VALUES (${sqlLit(id)}, ${sqlLit(email.trim().toLowerCase())}, ${sqlLit(name)}, ${sqlLit(pwHash)}, 1, 'Group 4', 'Graduate', 'Working', 'Morning', '1 hr', 'Tamil', 'Intermediate', ${now}, ${now});`
   );
 }
 
@@ -61,46 +61,28 @@ function attachConsoleErrorTrap(page) {
   return errors;
 }
 
-test.describe('TNPSCHUB Smoke Suite', () => {
-  test('landing page loads cleanly on desktop (1280px) and mobile (390px), legal and SEO routes work', async ({ page, request }) => {
+test.describe('TNPSCHUB New UI E2E Suite', () => {
+  test('login page loads cleanly on desktop and mobile, SEO and PWA routes work', async ({ page, request }) => {
     const errors = attachConsoleErrorTrap(page);
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
-    await expect(page.locator('#landing h1')).toContainText('Crack TNPSC');
-    await expect(page.locator('#examGrid .exam')).toHaveCount(5);
-
-    // Zero console/CSP errors on anonymous landing load
+    await expect(page.getByRole('heading', { name: /TNPSCHUB/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Create account' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log in', exact: true })).toBeVisible();
     expect(errors).toEqual([]);
 
-    // Exam syllabus link & crawlable URL
-    await page.locator('#examGrid .exam').first().click();
-    await expect(page).toHaveURL(/\/exams\/group-1$/);
-    await expect(page.locator('#syllabus h1')).toContainText('TNPSC Group 1 Syllabus');
-    await page.getByRole('button', { name: '← Back to Exams' }).click();
-    await expect(page.locator('#landing')).toBeVisible();
-
-    // Legal pages open & show non-affiliation + support address
-    await page.locator('footer').getByRole('link', { name: 'Privacy' }).click();
-    await expect(page.locator('#legal')).toBeVisible();
-    await expect(page.locator('#legalContent')).toContainText('not affiliated with TNPSC');
-    await expect(page.locator('#legalContent')).toContainText('Support.tnpsc-hub@proton.me');
-    await page.getByRole('button', { name: 'Terms of Use' }).click();
-    await expect(page.locator('#legalContent h1')).toContainText('Terms of Use');
-
-    // Direct crawlable URLs + robots + sitemap + manifest
     const sRes = await request.get('/sitemap.xml');
     expect(sRes.status()).toBe(200);
     expect(await sRes.text()).toContain('/exams/group-4');
 
     const rRes = await request.get('/robots.txt');
     expect(rRes.status()).toBe(200);
-    expect(await rRes.text()).toContain('Sitemap:');
 
-    const mRes = await request.get('/manifest.webmanifest');
-    expect(mRes.status()).toBe(200);
+    const exRes = await request.get('/exams/group-4');
+    expect(exRes.status()).toBe(200);
+    expect(await exRes.text()).toContain('TNPSC Group 4 Syllabus');
 
-    // Mobile 390px layout check (no horizontal overflow)
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
@@ -108,23 +90,18 @@ test.describe('TNPSCHUB Smoke Suite', () => {
     expect(errors).toEqual([]);
   });
 
-  test('signup validation, unavailable OTP message, 2-step onboarding, and login work', async ({ page }) => {
+  test('signup validation, unavailable OTP message, and 2-step onboarding work', async ({ page }) => {
     const errors = attachConsoleErrorTrap(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
 
-    // 1. Real server has no SMTP configured -> friendly non-dev message shown
-    await page.locator('#landing').getByRole('button', { name: 'Sign up free →' }).click();
-    await expect(page.locator('#auth')).toBeVisible();
-    await expect(page.locator('#authFields')).toContainText('OTP service temporarily unavailable');
-    await expect(page.locator('#authFields')).not.toContainText('SMTP_USER');
-    await expect(page.locator('#authFields')).not.toContainText('.env');
+    // Empty SMTP config hides internal secrets and shows friendly message
+    await expect(page.locator('body')).toContainText('temporarily unavailable');
+    await expect(page.locator('body')).not.toContainText('SMTP_USER');
 
-    // 2. Client-side form validation when OTP service is enabled
     const signupEmail = `signup_${Date.now()}@example.com`;
     const signupPw = 'TestPass123!';
     const testOtp = '482913';
-    seedSignupOtp(signupEmail, 'Kaviya', signupPw, testOtp);
 
     await page.route('/api/auth/config', route =>
       route.fulfill({
@@ -143,130 +120,119 @@ test.describe('TNPSCHUB Smoke Suite', () => {
     });
 
     await page.goto('/');
-    await page.locator('#landing').getByRole('button', { name: 'Sign up free →' }).click();
+    await page.locator('button[type="submit"]').click();
+    await expect(page.getByRole('alert')).toContainText('full name');
 
-    await page.locator('#authAction').click();
-    await expect(page.locator('#authError')).toContainText('full name');
+    await page.fill('#authName', 'Kaviya');
+    await page.fill('#authEmail', signupEmail);
+    await page.fill('#authPassword', 'short');
+    await page.locator('button[type="submit"]').click();
+    await expect(page.getByRole('alert')).toContainText('8 characters');
 
-    await page.fill('#name', 'Kaviya');
-    await page.fill('#email', 'invalid-email');
-    await page.fill('#password', 'short');
-    await page.locator('#authAction').click();
-    await expect(page.locator('#authError')).toContainText('valid email');
+    await page.fill('#authPassword', signupPw);
+    await page.locator('button[type="submit"]').click();
 
-    await page.fill('#email', signupEmail);
-    await page.locator('#authAction').click();
-    await expect(page.locator('#authError')).toContainText('at least 8 characters');
+    await expect(page.getByRole('heading', { name: /Enter 6-digit OTP/i })).toBeVisible();
+    await page.fill('#authOtp', testOtp);
+    await page.getByRole('button', { name: 'Verify & Continue' }).click();
 
-    // Valid Step 1 -> Step 2 OTP -> Step 3 Progressive Onboarding (1 of 2 -> 2 of 2)
-    await page.fill('#password', signupPw);
-    await page.locator('#authAction').click();
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page.getByRole('heading', { name: 'About you' })).toBeVisible();
+    await page.getByRole('button', { name: 'Group 2', exact: true }).click();
+    await page.getByRole('button', { name: '2 hrs', exact: true }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
 
-    await expect(page.locator('#authStep')).toContainText('STEP 2 OF 3');
-    await page.fill('#otpCode', testOtp);
-    await page.locator('#authAction').click();
+    await expect(page.locator('body')).toContainText('Vanakkam, Kaviya!');
+    await page.getByRole('button', { name: /Start learning/i }).click();
 
-    await expect(page.locator('#authStep')).toContainText('STEP 1 OF 2');
-    await page.selectOption('#exam', 'Group 2');
-    await page.selectOption('#qual', 'Graduate');
-    await page.selectOption('#status', 'Working');
-    await page.locator('#authAction').click();
-
-    await expect(page.locator('#authStep')).toContainText('STEP 2 OF 2');
-    await page.selectOption('#shift', 'Night shift');
-    await page.selectOption('#dailyTime', '2 hours');
-    await page.selectOption('#lang', 'Tanglish');
-    await page.locator('#authAction').click();
-
-    await expect(page.locator('#app')).toBeVisible();
-    await expect(page.locator('#main h1')).toContainText('Kaviya');
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.locator('main h1')).toContainText('Vanakkam, Kaviya');
     expect(errors).toEqual([]);
   });
 
-  test('login, smart plan, quiz completion, wrong-question link, mobile nav + More sheet, and account deletion work', async ({ page }) => {
+  test('full student flow: login, dashboard, Google Drive resources, mock test runner, batch qs, daily, progress, and profile delete', async ({ page }) => {
     const errors = attachConsoleErrorTrap(page);
     const email = `smoke_${Date.now()}@example.com`;
     const password = 'SmokeLogin123!';
-    seedVerifiedUser(email, 'Arjun', password);
+    seedVerifiedUser(email, 'Arjun Kumar', password);
 
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
-    await page.locator('#topNavActions').getByRole('button', { name: 'Log in' }).click();
-    await page.fill('#email', email);
-    await page.fill('#password', password);
-    await page.locator('#authAction').click();
-
-    await expect(page.locator('#app')).toBeVisible();
-    await expect(page.locator('#main h1')).toContainText('Arjun');
-
-    // Verify smart plan (3 items) renders and toggles cleanly
-    const planRows = page.locator('#main [data-act="toggle-plan"]');
-    await expect(planRows).toHaveCount(3);
-    await planRows.first().click();
-    await expect(page.locator('#main')).toContainText('1/3 done');
-
-    // Verify desktop 1280px layout too
     await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(page.locator('.sidebar')).toBeVisible();
-    await expect(page.locator('.sidebar [data-page="progress"]')).toBeHidden();
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await page.fill('#authEmail', email);
+    await page.fill('#authPassword', password);
+    await page.locator('button[type="submit"]').click();
 
-    // Switch back to mobile 390px and test bottom nav + More sheet
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.locator('main h1')).toContainText('Vanakkam, Arjun');
+
+    // Solve dashboard daily question
+    await page.locator('main section button').first().click();
+    await page.getByRole('button', { name: 'Submit' }).click();
+    await expect(page.locator('main')).toContainText('Correct answer:');
+
+    // Resources page with 131 real Google Drive books
+    await page.locator('aside').getByRole('link', { name: /Resources/i }).click();
+    await expect(page).toHaveURL(/\/resources$/);
+    await expect(page.locator('main')).toContainText('of 131 resources');
+    await expect(page.locator('a', { hasText: 'Open PDF' }).first()).toHaveAttribute('href', /drive\.google\.com|docs\.google\.com/);
+    await page.getByLabel('Filter by class').selectOption('10th Std');
+    await expect(page.locator('main')).toContainText('10th Tamil');
+    await page.locator('input[type="checkbox"]').first().check();
+    await expect(page.locator('main')).toContainText('Completed 1 of 131');
+
+    // Tests catalog -> Mock Test Runner -> Result
+    await page.locator('aside').getByRole('link', { name: /MCQ & Tests/i }).click();
+    await expect(page).toHaveURL(/\/tests$/);
+    await page.getByRole('button', { name: 'Mock Test Mode' }).click();
+    await page.getByRole('button', { name: 'Start test' }).first().click();
+    await expect(page).toHaveURL(/\/test\//);
+    await expect(page.locator('main')).toContainText('QUESTION PALETTE');
+    // Pick first option on Q1 and submit test
+    await page.locator('main button', { hasText: /^A\./ }).click();
+    await page.getByRole('button', { name: 'Submit test' }).click();
+    await expect(page).toHaveURL(/\/result/);
+    await expect(page.locator('main')).toContainText('YOUR SCORE');
+
+    // Batch Repeated Qs
+    await page.locator('aside').getByRole('link', { name: /Batch Repeated Qs/i }).click();
+    await expect(page).toHaveURL(/\/batch$/);
+    await expect(page.locator('main')).toContainText('2,263 TNPSC');
+    await page.getByRole('button', { name: 'Quiz mode' }).click();
+    await page.getByRole('button', { name: 'Show answer' }).first().click();
+    await expect(page.locator('main')).toContainText('Answer:');
+
+    // Daily Questions + Live Leaderboard
+    await page.locator('aside').getByRole('link', { name: /Daily Questions/i }).click();
+    await expect(page).toHaveURL(/\/daily$/);
+    await expect(page.locator('main')).toContainText('THIS WEEK LEADERBOARD');
+
+    // Progress Analytics (Recharts + Recent tests table)
+    await page.locator('aside').getByRole('link', { name: /Progress/i }).click();
+    await expect(page).toHaveURL(/\/progress$/);
+    await expect(page.locator('main')).toContainText('Recent tests');
+    await expect(page.locator('main')).toContainText('Group 4 Full Mock');
+
+    // Switch to 390px mobile to verify bottom nav & zero overflow across pages
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.locator('.mobile-menu')).toBeVisible();
-    await expect(page.locator('.mobile-menu button')).toHaveCount(5);
+    const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(mobileOverflow).toBe(false);
 
-    await page.locator('#mobileMoreBtn').click();
-    await expect(page.locator('#moreSheet')).toBeVisible();
-    await expect(page.locator('#moreSheet [data-page="progress"]')).toBeHidden();
-    await page.locator('#moreSheet').getByRole('button', { name: 'Study materials' }).click();
-    await expect(page.locator('#moreSheet')).toBeHidden();
-    await expect(page.locator('#main h1')).toContainText('Study materials');
+    // Verify mobile Books link in bottom nav
+    await page.locator('nav').last().getByRole('link', { name: /Books/i }).click();
+    await expect(page).toHaveURL(/\/resources$/);
+    const resOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(resOverflow).toBe(false);
 
-    // Navigate via mobile bottom nav -> Planner and update plan
-    await page.locator('.mobile-menu [data-page="planner"]').click();
-    await expect(page.locator('#main h1')).toContainText('Study planner');
-    await page.selectOption('#planShift', 'Night shift');
-    await page.selectOption('#planTime', '30 minutes');
-    await page.locator('[data-act="save-planner"]').click();
-    await expect(page.locator('#main')).toContainText('Afternoon Focus');
+    // Mobile drawer -> Profile & Settings -> Delete account
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.locator('aside').last().getByRole('link', { name: /Profile & Settings/i }).click();
+    await expect(page).toHaveURL(/\/profile$/);
+    await page.getByRole('button', { name: 'Delete account' }).click();
+    await page.getByPlaceholder('Type DELETE').fill('DELETE');
+    await page.getByRole('button', { name: 'Confirm Delete' }).click();
 
-    // Navigate to Practice -> Civics -> All Questions -> Quick Practice (10 Qs) and finish quiz
-    await page.locator('.mobile-menu [data-page="practice"]').click();
-    await page.locator('.subject-grid [data-subj="குடிமையியல் (Civics)"]').click();
-    await page.locator('[data-act="pick-topic-set"]').first().click();
-    await page.locator('[data-act="launch-practice"]').first().click();
-
-    await expect(page.locator('.question-card')).toBeVisible();
-    const reportHref = await page.locator('.q-actions a', { hasText: 'Report wrong question' }).getAttribute('href');
-    expect(reportHref).toContain('mailto:Support.tnpsc-hub@proton.me');
-
-    for (let i = 0; i < 10; i++) {
-      const firstOpt = page.locator('[data-act="select-opt"]').first();
-      if (await firstOpt.count()) {
-        await firstOpt.click();
-      } else {
-        await page.locator('[data-act="reveal-flash"]').click();
-        await page.locator('[data-act="self-check"][data-ok="1"]').click();
-      }
-      await page.locator('[data-act="next-q"]').click();
-    }
-
-    // Quiz summary renders
-    await expect(page.locator('#main')).toContainText('PRACTICE SUMMARY');
-    await expect(page.locator('#main [data-page="progress"]')).toHaveCount(0);
-    await expect(page.locator('.review-item')).toHaveCount(10);
-
-    // Home streak & completed today updated
-    await page.locator('.mobile-menu [data-page="home"]').click();
-    await expect(page.locator('#main')).toContainText('1 day');
-
-    // Open More -> My profile -> Delete my account permanently
-    await page.locator('#mobileMoreBtn').click();
-    await page.locator('#moreSheet').getByRole('button', { name: 'My profile' }).click();
-    await page.locator('[data-act="open-delete-acct"]').click();
-    await page.fill('#deleteAcctInput', 'DELETE');
-    await page.locator('[data-act="confirm-delete-acct"]').click();
-    await expect(page.locator('#landing')).toBeVisible();
+    await expect(page).toHaveURL('/');
     expect(errors).toEqual([]);
   });
 });

@@ -4,3 +4,7 @@ target/
 *.db-shm
 *.db-wal
 .git/
+frontend/node_modules/
+frontend/dist/
+test-results/
+playwright-report/

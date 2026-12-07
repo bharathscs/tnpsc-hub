@@ -28,9 +28,19 @@ async fn ensure_schema(pool: &PgPool) -> Result<(), sqlx::Error> {
             shift TEXT NOT NULL DEFAULT 'Evening',
             daily_time TEXT NOT NULL DEFAULT '1 hour',
             language TEXT NOT NULL DEFAULT 'Tamil',
+            level TEXT NOT NULL DEFAULT 'Intermediate',
+            theme TEXT NOT NULL DEFAULT 'light',
+            notify_daily BOOLEAN NOT NULL DEFAULT TRUE,
+            notify_test BOOLEAN NOT NULL DEFAULT TRUE,
+            notify_announcements BOOLEAN NOT NULL DEFAULT TRUE,
             created_at BIGINT NOT NULL,
             updated_at BIGINT NOT NULL
         )",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS level TEXT NOT NULL DEFAULT 'Intermediate'",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS theme TEXT NOT NULL DEFAULT 'light'",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS notify_daily BOOLEAN NOT NULL DEFAULT TRUE",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS notify_test BOOLEAN NOT NULL DEFAULT TRUE",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS notify_announcements BOOLEAN NOT NULL DEFAULT TRUE",
         "CREATE TABLE IF NOT EXISTS email_otps (
             id TEXT PRIMARY KEY,
             email TEXT NOT NULL,
@@ -58,10 +68,76 @@ async fn ensure_schema(pool: &PgPool) -> Result<(), sqlx::Error> {
             created_at BIGINT NOT NULL
         )",
         "CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id)",
+        "CREATE TABLE IF NOT EXISTS drive_resources (
+            id TEXT PRIMARY KEY,
+            drive_file_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            section TEXT NOT NULL,
+            subfolder TEXT NOT NULL,
+            medium TEXT NOT NULL,
+            std_level TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            resource_type TEXT NOT NULL,
+            mime_type TEXT NOT NULL,
+            size_bytes BIGINT NOT NULL DEFAULT 0,
+            drive_url TEXT NOT NULL,
+            sort_order INT NOT NULL DEFAULT 0
+        )",
+        "CREATE INDEX IF NOT EXISTS idx_drive_resources_subject ON drive_resources(subject, std_level)",
+        "CREATE TABLE IF NOT EXISTS user_resource_status (
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            resource_id TEXT NOT NULL REFERENCES drive_resources(id) ON DELETE CASCADE,
+            completed BOOLEAN NOT NULL DEFAULT FALSE,
+            saved BOOLEAN NOT NULL DEFAULT FALSE,
+            updated_at BIGINT NOT NULL,
+            PRIMARY KEY (user_id, resource_id)
+        )",
+        "CREATE TABLE IF NOT EXISTS test_attempts (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            test_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            mode TEXT NOT NULL,
+            score INT NOT NULL,
+            total INT NOT NULL,
+            accuracy_pct INT NOT NULL,
+            duration_sec INT NOT NULL,
+            subject_breakdown_json TEXT NOT NULL,
+            answers_json TEXT NOT NULL,
+            created_at BIGINT NOT NULL
+        )",
+        "CREATE INDEX IF NOT EXISTS idx_test_attempts_user ON test_attempts(user_id, created_at DESC)",
+        "CREATE TABLE IF NOT EXISTS daily_attempts (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            day_key TEXT NOT NULL,
+            question_id TEXT NOT NULL,
+            selected_idx INT NOT NULL,
+            is_correct BOOLEAN NOT NULL,
+            points INT NOT NULL,
+            created_at BIGINT NOT NULL,
+            UNIQUE(user_id, day_key, question_id)
+        )",
+        "CREATE INDEX IF NOT EXISTS idx_daily_attempts_day ON daily_attempts(user_id, day_key)",
     ];
 
     for ddl in statements {
         sqlx::query(ddl).execute(pool).await?;
+    }
+    for tbl in [
+        "users",
+        "email_otps",
+        "oauth_states",
+        "user_progress",
+        "sessions",
+        "drive_resources",
+        "user_resource_status",
+        "test_attempts",
+        "daily_attempts",
+    ] {
+        let _ = sqlx::query(&format!("ALTER TABLE {tbl} ENABLE ROW LEVEL SECURITY"))
+            .execute(pool)
+            .await;
     }
     Ok(())
 }
