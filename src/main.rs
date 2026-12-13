@@ -90,7 +90,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         )
     });
 
-    Router::new()
+    let compressed_routes = Router::new()
         .route("/", get(serve_index))
         .route("/assets/{*path}", get(serve_asset))
         .route("/exams/{slug}", get(serve_exam_page))
@@ -116,6 +116,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/me/profile", put(auth::update_profile))
         .route("/api/me/progress", put(auth::update_progress))
         .route("/api/resources", get(study::get_resources))
+        .route("/api/resources/{id}", get(study::get_resource_by_id))
         .route("/api/resources/{id}/status", put(study::update_resource_status))
         .route("/api/dashboard", get(study::get_dashboard))
         .route("/api/tests", get(study::get_tests_catalog))
@@ -127,11 +128,16 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/daily/answer", post(study::submit_daily_answer))
         .route("/api/progress", get(study::get_progress_analytics))
         .fallback(get(serve_spa_fallback))
+        .layer(CompressionLayer::new());
+
+    Router::new()
+        // Stream PDF/document byte-ranges uncompressed so Content-Length & 206 Partial Content stay intact
+        .route("/api/resources/{id}/content", get(study::stream_resource_content))
+        .merge(compressed_routes)
         .layer(middleware::from_fn_with_state(
             state.clone(),
             security_headers_middleware,
         ))
-        .layer(CompressionLayer::new())
         .layer(trace_layer)
         .with_state(state)
 }
@@ -177,7 +183,7 @@ fn html_with_csp(raw: String, base: &str) -> Response {
         .replace("<script>", &format!("<script nonce=\"{nonce}\">"));
 
     let csp = format!(
-        "default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; form-action 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+        "default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self' https://accounts.google.com"
     );
     let mut res = Html(html).into_response();
     if let Ok(val) = HeaderValue::from_str(&csp) {
@@ -1713,6 +1719,43 @@ mod tests {
         let upd_json = body_json(upd_res).await;
         assert_eq!(upd_json["completed"], true);
         assert_eq!(upd_json["saved"], true);
+
+        let item_res = app
+            .clone()
+            .oneshot(
+                Request::get(format!("/api/resources/{first_id}"))
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(item_res.status(), StatusCode::OK);
+        let item_json = body_json(item_res).await;
+        assert_eq!(item_json["item"]["id"], first_id);
+
+        let unauth_stream = app
+            .clone()
+            .oneshot(
+                Request::get(format!("/api/resources/{first_id}/content"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(unauth_stream.status(), StatusCode::UNAUTHORIZED);
+
+        let missing_stream = app
+            .clone()
+            .oneshot(
+                Request::get("/api/resources/gd_nonexistent/content")
+                    .header(COOKIE, &cookie_header)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(missing_stream.status(), StatusCode::NOT_FOUND);
 
         // 2. Fetch tests catalog & runner questions, submit mock test
         let cat_res = app

@@ -180,12 +180,18 @@ test.describe('TNPSCHUB New UI E2E Suite', () => {
     await expect(page).toHaveURL(/\/resources\?class=6th(\+|%20)Std$/);
     await expect(page.locator('main')).toContainText('Tamil Medium Books');
     await expect(page.locator('main')).toContainText('English Medium Books');
-    await expect(page.locator('a', { hasText: 'Open PDF' }).first()).toHaveAttribute('href', /drive\.google\.com|docs\.google\.com/);
     await page.getByRole('button', { name: /English Medium \(13\)/i }).click();
     await expect(page.locator('section[aria-label="Tamil Medium Books"]')).toHaveCount(0);
     await expect(page.locator('section[aria-label="English Medium Books"]')).toBeVisible();
     await page.locator('input[type="checkbox"]').first().check();
     await expect(page.locator('main')).toContainText('Completed 1 of 131');
+    // Open book inside our own TNPSCHUB page (not Google Drive)
+    await page.locator('a', { hasText: 'Read Book' }).first().click();
+    await expect(page).toHaveURL(/\/resources\/view\/gd_/);
+    await expect(page.locator('canvas')).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('main')).toContainText(/of \d+/);
+    await page.getByRole('button', { name: '← Back' }).click();
+    await expect(page).toHaveURL(/\/resources\?class=6th(\+|%20)Std$/);
     await page.getByRole('button', { name: '← All Books' }).click();
     await expect(page).toHaveURL(/\/resources$/);
 

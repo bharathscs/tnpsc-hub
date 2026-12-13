@@ -52,6 +52,7 @@ export const api = {
   deleteAccount: () => apiFetch('/api/me', { method: 'DELETE' }),
   getDashboard: () => apiFetch('/api/dashboard'),
   getResources: () => apiFetch('/api/resources'),
+  getResource: (id) => apiFetch(`/api/resources/${encodeURIComponent(id)}`),
   updateResourceStatus: (id, body) =>
     apiFetch(`/api/resources/${encodeURIComponent(id)}/status`, {
       method: 'PUT',

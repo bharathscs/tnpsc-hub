@@ -5,6 +5,7 @@ import Login from './pages/Login'
 import Onboarding from './pages/Onboarding'
 import Dashboard from './pages/Dashboard'
 import Resources from './pages/Resources'
+import ResourceViewer from './pages/ResourceViewer'
 import Tests from './pages/Tests'
 import TestRunner from './pages/TestRunner'
 import TestResult from './pages/TestResult'
@@ -284,6 +285,7 @@ export default function App() {
                   <Routes>
                     <Route path="dashboard" element={<Dashboard user={user} onStreakSync={refreshStreak} />} />
                     <Route path="resources" element={<Resources />} />
+                    <Route path="resources/view/:id" element={<ResourceViewer />} />
                     <Route path="tests" element={<Tests />} />
                     <Route path="test/:id" element={<TestRunner onSubmitted={refreshStreak} />} />
                     <Route path="result" element={<TestResult />} />

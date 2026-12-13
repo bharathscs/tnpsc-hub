@@ -3,8 +3,10 @@ use crate::{
     questions::{PublicQuestion, QuestionStore},
 };
 use axum::{
+    body::Body,
     extract::{Path, Query, State},
-    http::HeaderMap,
+    http::{header, HeaderMap, HeaderValue, StatusCode},
+    response::Response,
     Json,
 };
 use serde::{Deserialize, Serialize};
@@ -627,6 +629,188 @@ pub async fn get_resources(
 pub struct UpdateResourceStatusInput {
     pub completed: Option<bool>,
     pub saved: Option<bool>,
+}
+
+fn resource_to_json(r: ResourceRow) -> Value {
+    json!({
+        "id": r.id,
+        "driveFileId": r.drive_file_id,
+        "title": r.title,
+        "section": r.section,
+        "subfolder": r.subfolder,
+        "medium": r.medium,
+        "stdLevel": r.std_level,
+        "subject": r.subject,
+        "resourceType": r.resource_type,
+        "mimeType": r.mime_type,
+        "sizeBytes": r.size_bytes,
+        "sizeLabel": format_size_label(r.size_bytes, &r.resource_type),
+        "driveUrl": r.drive_url,
+        "completed": r.completed,
+        "saved": r.saved
+    })
+}
+
+pub async fn get_resource_by_id(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(resource_id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    let user_id = require_user_id(&headers, &state).await?;
+    let row = sqlx::query_as::<_, ResourceRow>(
+        "SELECT d.id, d.drive_file_id, d.title, d.section, d.subfolder, d.medium, d.std_level,
+                d.subject, d.resource_type, d.mime_type, d.size_bytes, d.drive_url,
+                COALESCE(u.completed, FALSE) AS completed,
+                COALESCE(u.saved, FALSE) AS saved
+         FROM drive_resources d
+         LEFT JOIN user_resource_status u
+           ON d.id = u.resource_id AND u.user_id = $1
+         WHERE d.id = $2",
+    )
+    .bind(&user_id)
+    .bind(&resource_id)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(|e| ApiError::internal(format!("DB error: {e}")))?
+    .ok_or_else(|| ApiError {
+        status: StatusCode::NOT_FOUND,
+        message: "Resource not found".to_string(),
+    })?;
+
+    Ok(Json(json!({ "item": resource_to_json(row) })))
+}
+
+#[derive(Deserialize)]
+pub struct ContentQuery {
+    pub download: Option<bool>,
+}
+
+pub async fn stream_resource_content(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(resource_id): Path<String>,
+    Query(query): Query<ContentQuery>,
+) -> Result<Response, ApiError> {
+    let user_id = require_user_id(&headers, &state).await?;
+    let row = sqlx::query_as::<_, ResourceRow>(
+        "SELECT d.id, d.drive_file_id, d.title, d.section, d.subfolder, d.medium, d.std_level,
+                d.subject, d.resource_type, d.mime_type, d.size_bytes, d.drive_url,
+                COALESCE(u.completed, FALSE) AS completed,
+                COALESCE(u.saved, FALSE) AS saved
+         FROM drive_resources d
+         LEFT JOIN user_resource_status u
+           ON d.id = u.resource_id AND u.user_id = $1
+         WHERE d.id = $2",
+    )
+    .bind(&user_id)
+    .bind(&resource_id)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(|e| ApiError::internal(format!("DB error: {e}")))?
+    .ok_or_else(|| ApiError {
+        status: StatusCode::NOT_FOUND,
+        message: "Resource not found".to_string(),
+    })?;
+
+    let fid = row.drive_file_id.trim();
+    if fid.is_empty() || !fid.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return Err(ApiError::bad_request("Invalid resource identifier"));
+    }
+
+    let is_google_doc = row.mime_type == "application/vnd.google-apps.document";
+    let upstream_url = if is_google_doc {
+        format!("https://docs.google.com/document/d/{fid}/export?format=pdf")
+    } else {
+        format!("https://drive.usercontent.google.com/download?id={fid}&export=download&confirm=t")
+    };
+
+    let mut req = state.http.get(&upstream_url);
+    if !is_google_doc {
+        if let Some(range) = headers.get(header::RANGE) {
+            req = req.header(header::RANGE, range);
+        }
+    }
+
+    let upstream = req.send().await.map_err(|e| ApiError {
+        status: StatusCode::BAD_GATEWAY,
+        message: format!("Could not reach book storage: {e}"),
+    })?;
+
+    let status = upstream.status();
+    if !status.is_success() {
+        return Err(ApiError {
+            status: StatusCode::BAD_GATEWAY,
+            message: format!("Document unavailable right now ({status})"),
+        });
+    }
+
+    let upstream_ct = upstream
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if upstream_ct.starts_with("text/html") {
+        return Err(ApiError {
+            status: StatusCode::BAD_GATEWAY,
+            message: "Document link requires Viewer access on Drive".to_string(),
+        });
+    }
+
+    let content_type = if row.mime_type == "application/pdf" || is_google_doc {
+        "application/pdf"
+    } else if row.mime_type == "text/markdown" {
+        "text/plain; charset=utf-8"
+    } else if row.mime_type == "application/json" {
+        "application/json; charset=utf-8"
+    } else {
+        "application/octet-stream"
+    };
+
+    let ext = if content_type == "application/pdf" {
+        "pdf"
+    } else if row.mime_type == "text/markdown" {
+        "md"
+    } else if row.mime_type == "application/json" {
+        "json"
+    } else {
+        "bin"
+    };
+    let clean_name: String = row
+        .title
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == ' ' || c == '-' || c == '_' || c == '.' { c } else { '_' })
+        .collect();
+    let base_name = clean_name.trim().trim_matches('_');
+    let file_name = if base_name.to_ascii_lowercase().ends_with(&format!(".{ext}")) {
+        base_name.to_string()
+    } else {
+        format!("{}.{ext}", if base_name.is_empty() { "book" } else { base_name })
+    };
+    let disp = if query.download == Some(true) { "attachment" } else { "inline" };
+
+    let mut resp_builder = Response::builder().status(status);
+    if let Ok(v) = HeaderValue::from_str(content_type) {
+        resp_builder = resp_builder.header(header::CONTENT_TYPE, v);
+    }
+    if let Ok(v) = HeaderValue::from_str(&format!("{disp}; filename=\"{file_name}\"")) {
+        resp_builder = resp_builder.header(header::CONTENT_DISPOSITION, v);
+    }
+    resp_builder = resp_builder
+        .header(header::CACHE_CONTROL, "private, max-age=3600")
+        .header(header::ACCEPT_RANGES, if is_google_doc { "none" } else { "bytes" });
+
+    if let Some(len) = upstream.headers().get(header::CONTENT_LENGTH) {
+        resp_builder = resp_builder.header(header::CONTENT_LENGTH, len.clone());
+    }
+    if let Some(cr) = upstream.headers().get(header::CONTENT_RANGE) {
+        resp_builder = resp_builder.header(header::CONTENT_RANGE, cr.clone());
+    }
+
+    let body = Body::from_stream(upstream.bytes_stream());
+    resp_builder
+        .body(body)
+        .map_err(|e| ApiError::internal(format!("Stream response error: {e}")))
 }
 
 pub async fn update_resource_status(

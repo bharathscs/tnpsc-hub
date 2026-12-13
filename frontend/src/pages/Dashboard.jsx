@@ -71,7 +71,7 @@ export default function Dashboard({ user, onStreakSync }) {
           onClick={() => navigate('/resources')}
           className="bg-accent text-navy rounded-xl px-3.5 py-1.5 text-xs font-bold shrink-0"
         >
-          Open Drive Books →
+          Open Books →
         </button>
       </div>
 
@@ -134,15 +134,14 @@ export default function Dashboard({ user, onStreakSync }) {
           </p>
         </div>
         <div className="flex gap-2">
-          {data?.resumeResource?.driveUrl && (
-            <a
-              href={data.resumeResource.driveUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+          {data?.resumeResource?.id && (
+            <button
+              type="button"
+              onClick={() => navigate(`/resources/view/${encodeURIComponent(data.resumeResource.id)}`)}
               className="bg-navy text-white rounded-xl px-4 py-2 text-sm font-semibold"
             >
               Open Book
-            </a>
+            </button>
           )}
           <button
             type="button"

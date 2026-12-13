@@ -7,7 +7,7 @@ TNPSCHUB is a TNPSC preparation web app powered by an Axum (Rust) backend with S
 - **Email & Password Login** (`POST /api/auth/login`) with Argon2id password hashing and signed `HttpOnly` session cookies
 - **Google Sign-In** (`GET /api/auth/google` & `/api/auth/google/callback`) via OAuth 2.0
 - **SQLite Persistence** (`users`, `email_otps`, `oauth_states`, `user_progress`)
-- **Fly.io Ready** (`Dockerfile`, `fly.toml` with persistent `/data` volume & `/api/health` check)
+- **Fly.io Ready** (`Dockerfile`, `fly.toml` with persistent `/data` volume & `/api/health` check) 
 
 ---
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 
 const CLASS_FOLDERS = [
@@ -61,14 +61,12 @@ function ResourceCard({ item, onToggle }) {
           {item.saved ? '🔖 Saved' : 'Save'}
         </button>
         <span className="flex-1" />
-        <a
-          href={item.driveUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+        <Link
+          to={`/resources/view/${encodeURIComponent(item.id)}`}
           className="bg-navy text-white rounded-xl px-3.5 py-2 text-xs font-semibold hover:bg-navydark whitespace-nowrap"
         >
-          Open PDF ↗
-        </a>
+          Read Book →
+        </Link>
       </div>
     </div>
   )
